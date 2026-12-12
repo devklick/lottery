@@ -1,8 +1,7 @@
 using Lottery.Common.Models;
 using Lottery.DB.Entities.Dbo;
-using Lottery.Resulting.Configuration;
+using Lottery.Resulting.Options;
 
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 

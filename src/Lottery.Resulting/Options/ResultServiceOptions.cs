@@ -1,4 +1,4 @@
-namespace Lottery.Resulting.Configuration;
+namespace Lottery.Resulting.Options;
 
 public class ResultServiceOptions
 {

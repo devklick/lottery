@@ -17,7 +17,7 @@ using Resend;
 using Lottery.Common.Helpers;
 using Lottery.Api.Services.Email;
 using Lottery.Api.Mappings;
-using Lottery.Resulting.Configuration;
+using Lottery.Resulting.Options;
 
 namespace Lottery.Api;
 
