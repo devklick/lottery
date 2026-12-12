@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Lottery.Common.Models;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -29,7 +31,7 @@ public class ResultWorker(IServiceScopeFactory scopeFactory) : BackgroundService
                 if (result.Status != ResultStatus.Ok || result.Value is null)
                 {
                     var errors = result.Messages ?? [new() { Value = "Unknown error" }];
-                    throw new Exception($"Resulting failed for game {game.Id}. Errors: {string.Join(". ", errors)}");
+                    throw new Exception($"Resulting failed for game {game.Id}. Errors: {JsonSerializer.Serialize(errors)}");
                 }
             }
 

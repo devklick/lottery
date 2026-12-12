@@ -39,6 +39,7 @@ function CreateEntry({
   }
 
   async function handleSubmitEntry(selectionNumbers: Array<number>) {
+    // TODO: Revisit this - the initial notification seems to be persisted and never updated.
     const id = notifyInfo({
       title: "Submitting entry",
       message: `Your numbers are being saved (${selectionNumbers.join(", ")})`,

@@ -6,45 +6,14 @@
 > A basic lottery game where users can pick numbers, the results are drawn at random, and the users could win a prize if their numbers come up.
 
 > [!NOTE]
-> This is not an actual game where players can submit genuine monetary bets and win actual prizes, and there is no plan to make it this way. It's intended purely for education and fun.
+> This is not real game where players can submit genuine monetary bets and win real prizes, and there is no plan to make it this way. It's intended purely for education and fun.
 
 ## Running Locally
 
 ### Docker Compose
 
 The easiest way to run the application is with docker compose. But before doing so, 
-you'll need a `.env` file in the root of the project:
-```sh
-LOTTERY_POSTGRES_DB=lottery # The name of the DB
-LOTTERY_POSTGRES_PASSWORD=<add> # The master password for the DB
-
-# The ports that the UI and API will run on
-LOTTERY_UI_PORT=3000
-LOTTERY_API_PORT=5000
-
-# A DB user will be created for the API that results the games.
-# These env vars are the credentials for this user
-LOTTERY_API_DB_USER=Lottery.Api.Service
-LOTTERY_API_DB_PASSWORD=<add>
-
-# A DB user will be created for the service that results the games.
-# These env vars are the credentials for this user
-LOTTERY_RESULTS_DB_USER=Lottery.Result.Service
-LOTTERY_RESULTS_DB_PASSWORD=<add>
-
-# A DB user will be created for the migrations to run under.
-# These env vars are the credentials for this user
-LOTTERY_MIGRATOR_DB_USER=Lottery.Migration.Service
-LOTTERY_MIGRATOR_DB_PASSWORD=<add>
-
-# Two app/site users will be created; GameAdmin and SystemAdmin.
-# These env vars are the passwords for these users.
-LOTTERY_SYSTEM_ADMIN_PASSWORD=<add>
-LOTTERY_GAME_ADMIN_PASSWORD=<add>
-
-# API key for https://resend.com/
-EMAIL_API_KEY=<add>
-```
+you'll need a `.env` file in the root of the project. See [example](/.env.example).
 
 Once your env vars are defined, you can now run:
 ```
