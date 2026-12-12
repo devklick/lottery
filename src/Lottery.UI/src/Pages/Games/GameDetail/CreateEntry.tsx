@@ -3,7 +3,11 @@ import { useState } from "react";
 
 import gameService from "../gameService";
 import SelectionPicker from "./SelectionPicker";
-import { notifyInfo, updateNotifySuccess } from "../../../common/notifications";
+import {
+  notifyInfo,
+  updateNotifyError,
+  updateNotifySuccess,
+} from "../../../common/notifications";
 import { GameStatus } from "../../../common/schemas";
 import PageSection from "../../../components/PageSection/PageSection";
 
@@ -39,7 +43,6 @@ function CreateEntry({
   }
 
   async function handleSubmitEntry(selectionNumbers: Array<number>) {
-    // TODO: Revisit this - the initial notification seems to be persisted and never updated.
     const id = notifyInfo({
       title: "Submitting entry",
       message: `Your numbers are being saved (${selectionNumbers.join(", ")})`,
@@ -47,22 +50,29 @@ function CreateEntry({
       autoClose: false,
       allowClose: false,
     });
-    await mutation.mutateAsync({
-      body: {
-        gameId,
-        selections: selectionNumbers.map((selectionNumber) => ({
-          selectionNumber,
-        })),
-      },
-    });
-    // TODO: notify when entry fails
-    updateNotifySuccess(id, {
-      title: "Entry saved",
-      message: `Your numbers have been saved (${selectionNumbers.join(", ")})`,
-      loading: false,
-    });
 
-    setSelectedNumbers([]);
+    try {
+      await mutation.mutateAsync({
+        body: {
+          gameId,
+          selections: selectionNumbers.map((selectionNumber) => ({
+            selectionNumber,
+          })),
+        },
+      });
+      updateNotifySuccess(id, {
+        title: "Entry saved",
+        message: `Your numbers have been saved (${selectionNumbers.join(", ")})`,
+        loading: false,
+      });
+      setSelectedNumbers([]);
+    } catch {
+      updateNotifyError(id, {
+        title: "Entry failed",
+        message: `Unable to save your entry. Please try again`,
+        loading: false,
+      });
+    }
   }
 
   const subheader = (() => {

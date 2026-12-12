@@ -58,14 +58,37 @@ export function notifyInfo(params: NotificationData) {
   return showNotification({ type: "info", ...params });
 }
 
+interface UpdateNotificationParams extends NotificationData {
+  id: string;
+  type: NotificationType;
+}
+
+/**
+ * Updates an existing notification. `notifications.show` cannot be used for this,
+ * as it ignores any notification whose id is already being displayed.
+ *
+ * The update is merged into the existing notification, so behaviour such as
+ * `autoClose` and `allowClose` is reset here rather than inherited from it
+ * (e.g. from a persistent "loading" notification).
+ */
+function updateNotification(params: UpdateNotificationParams) {
+  return notifications.update({
+    allowClose: true,
+    ...params,
+    autoClose: params.autoClose ?? 5000,
+    icon: params.icon ?? getIcon(params.type),
+    color: params.color ?? getColor(params.type),
+  });
+}
+
 export function updateNotifySuccess(id: string, params: NotificationData) {
-  return showNotification({ type: "success", ...params, id });
+  return updateNotification({ type: "success", ...params, id });
 }
 
 export function updateNotifyError(id: string, params: NotificationData) {
-  return showNotification({ type: "error", ...params, id });
+  return updateNotification({ type: "error", ...params, id });
 }
 
 export function updateNotifyInfo(id: string, params: NotificationData) {
-  return showNotification({ type: "info", ...params, id });
+  return updateNotification({ type: "info", ...params, id });
 }
