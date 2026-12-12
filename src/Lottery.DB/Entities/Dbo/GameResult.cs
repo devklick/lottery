@@ -29,6 +29,9 @@ public class GameResult : EntityObject
     [Required]
     public required Guid SelectionId { get; set; }
 
+    [Required]
+    public required ResultMode ResultMode { get; set; }
+
     #region Navigation Properties
     /// <summary>
     /// The game that this result relates to.

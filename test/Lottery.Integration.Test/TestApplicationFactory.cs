@@ -1,5 +1,6 @@
 using Lottery.Api;
 using Lottery.DB.Context;
+using Lottery.DB.Extensions;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -26,7 +27,7 @@ public class TestApplicationFactory(
         builder.ConfigureServices(services =>
         {
             services.Remove(services.Single(s => s.ServiceType == typeof(DbContextOptions<LotteryDBContext>)));
-            services.AddDbContext<LotteryDBContext>(options => options.UseNpgsql(postgres.GetConnectionString()));
+            services.AddDbContext<LotteryDBContext>(options => options.UseNpgsql(postgres.GetConnectionString(), o => o.MapLotteryEnums()));
 
             services.Remove(services.Single(s => s.ServiceType == typeof(TimeProvider)));
             services.AddSingleton(timeProvider);

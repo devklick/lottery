@@ -78,3 +78,11 @@ export LOTTERY_LOTTERY_API_DB_USER_PASS="PASSWORD_HERE" \
 > along with the name of the DBContext, `MaintenanceDBContext`.
 
 This may take a couple of seconds to complete. Once complete, you can check your postgres instance for a newly created database called `lottery` and browse the tables that have been created in it.
+
+## Adding a migration
+
+```
+dotnet ef migrations add SomeNewMigration  \
+    --project src/Lottery.DB \
+    --context LotteryDBContext
+```

@@ -3,6 +3,7 @@
 using Testcontainers.PostgreSql;
 
 using Lottery.DB.Context;
+using Lottery.DB.Extensions;
 using Lottery.Integration.Test.Abstractions;
 namespace Lottery.Integration.Test;
 
@@ -58,7 +59,7 @@ public class IntegrationTestFixture : IAsyncLifetime
 
         using var migrationContext = new LotteryDBContext(
             new DbContextOptionsBuilder<LotteryDBContext>()
-                .UseNpgsql(ConnectionString)
+                .UseNpgsql(ConnectionString, o => o.MapLotteryEnums())
                 .Options);
 
         await migrationContext.Database.MigrateAsync();

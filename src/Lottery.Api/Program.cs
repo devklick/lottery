@@ -17,6 +17,7 @@ using Resend;
 using Lottery.Common.Helpers;
 using Lottery.Api.Services.Email;
 using Lottery.Api.Mappings;
+using Lottery.Resulting.Configuration;
 
 namespace Lottery.Api;
 
@@ -49,6 +50,9 @@ public class Program
 
         builder.Services.Configure<UserServiceOptions>(
             builder.Configuration.GetSection(UserServiceOptions.Name));
+
+        builder.Services.Configure<ResultServiceOptions>(
+            builder.Configuration.GetSection(ResultServiceOptions.Name));
 
         builder.Services.PostConfigure<UserServiceOptions>(options =>
         {

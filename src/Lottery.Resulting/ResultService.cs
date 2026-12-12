@@ -1,11 +1,18 @@
 using Lottery.Common.Models;
 using Lottery.DB.Entities.Dbo;
+using Lottery.Resulting.Configuration;
 
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Lottery.Resulting;
 
-public partial class ResultService(ResultRepository repository, ILogger<ResultService> logger, TimeProvider timeProvider)
+public partial class ResultService(
+    ResultRepository repository,
+    ILogger<ResultService> logger,
+    TimeProvider timeProvider,
+    IOptions<ResultServiceOptions> settings)
 {
     private readonly ResultRepository _repository = repository;
     private readonly ILogger<ResultService> _logger = logger;
@@ -49,6 +56,15 @@ public partial class ResultService(ResultRepository repository, ILogger<ResultSe
             };
         }
 
+        if (!settings.Value.AllowManualResulting && winningNumbers.Any())
+        {
+            return new Result<Game>
+            {
+                Status = ResultStatus.BadRequest,
+                Messages = [new() { Value = $"Deterministic winning numbers only supported in development environment" }]
+            };
+        }
+
         // Determine how many numbers need to be picked
         var numbersToDraw = game.Prizes.Find(p => p.Position == 1)?.NumberMatchCount
             ?? throw new Exception($"Game {game.Id} does not have a prize for position 1");
@@ -72,6 +88,7 @@ public partial class ResultService(ResultRepository repository, ILogger<ResultSe
         }
 
         // Pick the winning game selections
+        var resultMode = winningNumbers.Any() ? ResultMode.Manual : ResultMode.Automated;
         var winningSelections = GetWinningSelections(game, winningNumbers, numbersToDraw);
         var winningSelectionNumbers = winningSelections.Select(s => s.SelectionNumber);
         LogWinningNumbers(game.Id, winningSelectionNumbers);
@@ -90,6 +107,7 @@ public partial class ResultService(ResultRepository repository, ILogger<ResultSe
                 GameId = game.Id,
                 SelectionId = s.Id,
                 CreatedById = serviceUserId,
+                ResultMode = resultMode
             })];
 
             // Save the results at this point

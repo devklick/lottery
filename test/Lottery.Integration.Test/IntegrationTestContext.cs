@@ -1,5 +1,6 @@
 using Lottery.Api.Services.Options;
 using Lottery.DB.Context;
+using Lottery.DB.Extensions;
 using Lottery.DB.Entities.Idt;
 using Lottery.Integration.Test.Abstractions;
 using Lottery.Integration.Test.Data;
@@ -45,7 +46,7 @@ public class IntegrationTestContext : IAsyncDisposable
         _shouldSeed = seed;
 
         _seedContext = new LotteryDBContext(new DbContextOptionsBuilder<LotteryDBContext>()
-            .UseNpgsql(connectionString)
+            .UseNpgsql(connectionString, o => o.MapLotteryEnums())
             .Options);
     }
 

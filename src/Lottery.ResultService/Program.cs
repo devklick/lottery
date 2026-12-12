@@ -1,6 +1,7 @@
 ﻿using Lottery.DB.Context;
 using Lottery.DB.Extensions;
 using Lottery.Resulting;
+using Lottery.Resulting.Configuration;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,7 @@ class Program
         builder.Services.AddLogging();
         builder.Configuration.AddUserSecrets<Program>();
         builder.ConfigureEntityFramework<LotteryDBContext>("LOTTERY_RESULTS_DB_USER", "LOTTERY_RESULTS_DB_PASSWORD");
+
         builder.Services.AddScoped<ResultRepository>();
         builder.Services.AddScoped<ResultingService>();
         builder.Services.AddSingleton(TimeProvider.System);

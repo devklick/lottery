@@ -32,10 +32,6 @@ public class LotteryDBContext(DbContextOptions<LotteryDBContext> options)
     {
         base.OnModelCreating(builder);
 
-        builder
-            .HasPostgresEnum<ItemState>()
-            .HasPostgresEnum<AccountType>();
-
         foreach (var entity in builder.Model.GetEntityTypes())
         {
             RemoveInheritanceHierarchy(entity);

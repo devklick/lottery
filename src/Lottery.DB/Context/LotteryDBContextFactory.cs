@@ -3,6 +3,7 @@ namespace Lottery.DB.Context;
 using DotNetEnv.Configuration;
 
 using Lottery.Common.Extensions;
+using Lottery.DB.Extensions;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -24,7 +25,7 @@ public class LotteryDBContextFactory
         var connectionString = ConfigExtensions.GetConnectionString(config, "MIGRATION_DB_USER", "MIGRATION_DB_PASSWORD");
 
         var options = new DbContextOptionsBuilder<LotteryDBContext>()
-            .UseNpgsql(connectionString)
+            .UseNpgsql(connectionString, o => o.MapLotteryEnums())
             .Options;
 
         return new LotteryDBContext(options);
