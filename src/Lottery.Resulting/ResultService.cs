@@ -5,23 +5,40 @@ using Microsoft.Extensions.Logging;
 
 namespace Lottery.Resulting;
 
-public class ResultService(ResultRepository repository, ILogger<ResultService> logger, TimeProvider timeProvider)
+public partial class ResultService(ResultRepository repository, ILogger<ResultService> logger, TimeProvider timeProvider)
 {
     private readonly ResultRepository _repository = repository;
     private readonly ILogger<ResultService> _logger = logger;
 
 
+    #region Generated Logs
+    [LoggerMessage(Level = LogLevel.Information, Message = "Found {count} games to result")]
+    private partial void LogGamesFound(int count);
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "{method} {gameId}, [{winningNumbers}]")]
+    private partial void LogTraceResultGame(string method, Guid gameId, IEnumerable<int> winningNumbers);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Results for game {gameId} are [{winningNumbers}]")]
+    private partial void LogWinningNumbers(Guid gameId, IEnumerable<int> winningNumbers);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "No winners for prize {position} in game {gameId}")]
+    private partial void LogNoPrizesWon(int position, Guid gameId);
+
+    [LoggerMessage(LogLevel.Debug, Message = "{winnerCount} winner(s) for prize {position} in game {gameId}: [{playerEntryMessages}]")]
+    private partial void LogPrizesWon(int winnerCount, int position, Guid gameId, IEnumerable<string> playerEntryMessages);
+    #endregion
+
     public async Task<IEnumerable<Game>> GetGamesToResult()
     {
         _logger.LogTrace(nameof(GetGamesToResult));
         var games = await _repository.GetGamesToResult();
-        _logger.LogInformation("Found {count} games to result", games.Count);
+        LogGamesFound(games.Count);
         return games;
     }
 
     public async Task<Result<Game>> ResultGame(Game game, IEnumerable<int> winningNumbers)
     {
-        _logger.LogTrace("{method} {gameId}, [{winningNumbers}]", nameof(ResultGame), game.Id, string.Join(',', winningNumbers));
+        LogTraceResultGame(nameof(ResultGame), game.Id, winningNumbers);
 
         if (game.GameStatus != GameStatus.Closed)
         {
@@ -57,7 +74,7 @@ public class ResultService(ResultRepository repository, ILogger<ResultService> l
         // Pick the winning game selections
         var winningSelections = GetWinningSelections(game, winningNumbers, numbersToDraw);
         var winningSelectionNumbers = winningSelections.Select(s => s.SelectionNumber);
-        _logger.LogInformation("Results for game {gameId} are [{winningNumbers}]", game.Id, string.Join(',', winningSelectionNumbers));
+        LogWinningNumbers(game.Id, winningSelectionNumbers);
 
 
         var serviceUserId = await _repository.GetServiceUserId();
@@ -68,12 +85,12 @@ public class ResultService(ResultRepository repository, ILogger<ResultService> l
         // occurred between drawing the numbers but not assigning prizes to the winners.
         if (game.Results.Count == 0)
         {
-            game.Results = winningSelections.Select(s => new GameResult
+            game.Results = [..winningSelections.Select(s => new GameResult
             {
                 GameId = game.Id,
                 SelectionId = s.Id,
                 CreatedById = serviceUserId,
-            }).ToList();
+            })];
 
             // Save the results at this point
             await _repository.SaveChangesAsync();
@@ -113,16 +130,11 @@ public class ResultService(ResultRepository repository, ILogger<ResultService> l
             // If there's no winners for this prize, move on
             if (!winningEntries.Any())
             {
-                _logger.LogInformation(
-                    "No winners for prize {prize} in game {game}",
-                    gamePrize.Position,
-                    gamePrize.GameId);
-
+                LogNoPrizesWon(gamePrize.Position, gamePrize.GameId);
                 continue;
             }
 
-            _logger.LogInformation(
-                "{count} winner(s) for prize {prize} in game {game}: [{entries}]",
+            LogPrizesWon(
                 winningEntries.Count(),
                 gamePrize.Position,
                 gamePrize.GameId,

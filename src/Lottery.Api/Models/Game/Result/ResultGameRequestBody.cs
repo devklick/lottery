@@ -19,5 +19,11 @@ public class ResultGameRequestBody
 
         public bool Equals(GameSelection? other)
             => other != null && other.SelectionNumber == SelectionNumber;
+
+        public override bool Equals(object? obj)
+            => Equals(obj as GameSelection);
+
+        public override int GetHashCode()
+            => HashCode.Combine(SelectionNumber);
     }
 }

@@ -5,15 +5,22 @@ using System.Web;
 
 namespace Lottery.Common.Extensions;
 
-public static class StringExtensions
+public static partial class StringExtensions
 {
+
+    [GeneratedRegex(@"^_+")]
+    private static partial Regex LeadingUnderscoresRegex { get; }
+
+    [GeneratedRegex(@"([a-z0-9])([A-Z])")]
+    private static partial Regex CamelCaseBoundaryRegex { get; }
+
     public static string ToSnakeCase(this string input)
     {
         if (string.IsNullOrEmpty(input)) { return input; }
 
-        var startUnderscores = Regex.Match(input, @"^_+");
+        var startUnderscores = LeadingUnderscoresRegex.Match(input);
 
-        return startUnderscores + Regex.Replace(input, @"([a-z0-9])([A-Z])", "$1_$2").ToLower();
+        return startUnderscores + CamelCaseBoundaryRegex.Replace(input, "$1_$2").ToLower();
     }
 
     public static string UrlEncode(this string value, Encoding? encoding = null)
@@ -27,11 +34,8 @@ public static class StringExtensions
 
     public static string TrimEnd(this string value, string valueToRemove)
     {
-        if (value.Length >= valueToRemove.Length && value.Substring(value.Length - valueToRemove.Length, valueToRemove.Length) == valueToRemove)
-        {
-            return value.Substring(0, value.Length - valueToRemove.Length);
-        }
-        return value;
+        var removable = value.Length >= valueToRemove.Length && value.Substring(value.Length - valueToRemove.Length, valueToRemove.Length) == valueToRemove;
+        return removable ? value[..^valueToRemove.Length] : value;
     }
 
     public static string RemoveAccent(this string txt)
@@ -40,12 +44,20 @@ public static class StringExtensions
         return Encoding.ASCII.GetString(bytes);
     }
 
+    [GeneratedRegex(@"[^a-z0-9\s-]")]
+    private static partial Regex InvalidSlugCharRegex { get; }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex ConsecutiveWhitespaceRegex { get; }
+
+    [GeneratedRegex(@"\s")]
+    private static partial Regex SingleWhitespaceRegex { get; }
     public static string Slugify(this string phrase)
     {
         string str = phrase.RemoveAccent().ToLower();
-        str = Regex.Replace(str, @"[^a-z0-9\s-]", ""); // Remove all non valid chars          
-        str = Regex.Replace(str, @"\s+", " ").Trim(); // convert multiple spaces into one space  
-        str = Regex.Replace(str, @"\s", "-"); // //Replace spaces by dashes
+        str = InvalidSlugCharRegex.Replace(str, ""); // Remove all non valid chars          
+        str = ConsecutiveWhitespaceRegex.Replace(str, " ").Trim(); // convert multiple spaces into one space  
+        str = SingleWhitespaceRegex.Replace(str, "-"); // //Replace spaces by dashes
         return str;
     }
 }

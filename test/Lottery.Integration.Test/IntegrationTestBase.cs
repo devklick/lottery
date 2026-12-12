@@ -14,6 +14,7 @@ using Lottery.Common.Models;
 using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Entities.Ref;
 using Lottery.Integration.Test.Data;
+using Lottery.Integration.Test.Helpers;
 
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -51,6 +52,7 @@ public abstract class IntegrationTestBase(ITestContextAccessor testContextAccess
     public async ValueTask DisposeAsync()
     {
         await TestContext.Default.DisposeAsync();
+        GC.SuppressFinalize(this);
     }
 
     protected async Task AdminSignIn()
@@ -160,7 +162,7 @@ public abstract class IntegrationTestBase(ITestContextAccessor testContextAccess
             SortDirection = Api.Models.Common.SortDirection.Asc
         };
 
-        var queryString = BuildQueryString(request);
+        var queryString = UrlHelpers.BuildQueryString(request);
         var response = await context.Client.GetAsync(
             $"/game/search?{queryString}",
             CancellationToken);
@@ -264,7 +266,7 @@ public abstract class IntegrationTestBase(ITestContextAccessor testContextAccess
         {
             winningSelectionNumbers = [];
         }
-        else if (winningSelectionNumbers is null || winningSelectionNumbers.Count() <= 0)
+        else if (winningSelectionNumbers is null || !winningSelectionNumbers.Any())
         {
             winningSelectionNumbers ??= [21, 32, 33, 34, 35]; // 1 matching number, lowest prize   
         }
@@ -299,7 +301,7 @@ public abstract class IntegrationTestBase(ITestContextAccessor testContextAccess
         };
 
         var response = await context.Client.GetFromJsonAsync<Result<SearchEntriesResponse>>(
-            $"/entry?{BuildQueryString(request)}",
+            $"/entry?{UrlHelpers.BuildQueryString(request)}",
             CancellationToken);
 
         Assert.NotNull(response);
@@ -355,43 +357,5 @@ public abstract class IntegrationTestBase(ITestContextAccessor testContextAccess
         var error = Assert.Single(body.Messages);
         Assert.Equal($"Game {gameId} is closed", error.Value);
         Assert.Null(body.Value);
-    }
-
-    protected string BuildQueryString(object obj)
-    {
-        var values = new Dictionary<string, string?>();
-
-        foreach (var property in obj.GetType().GetProperties())
-        {
-            var value = property.GetValue(obj);
-
-            if (value is null)
-            {
-                continue;
-            }
-
-            if (value is string str)
-            {
-                values[property.Name] = str;
-                continue;
-            }
-
-            if (value is IEnumerable enumerable)
-            {
-                var index = 0;
-
-                foreach (var item in enumerable)
-                {
-                    values[$"{property.Name}[{index}]"] = item?.ToString();
-                    index++;
-                }
-
-                continue;
-            }
-
-            values[property.Name] = value.ToString();
-        }
-
-        return QueryHelpers.AddQueryString(string.Empty, values);
     }
 }

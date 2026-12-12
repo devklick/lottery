@@ -18,8 +18,8 @@ public static class ConfigExtensions
         var dbUser = config[usernameConfigKey];
         var dbPassword = config[passwordConfigKey];
 
-        if (!string.IsNullOrWhiteSpace(dbPassword)) csb.Password = dbPassword;
-        if (!string.IsNullOrWhiteSpace(dbUser)) csb.Username = dbUser;
+        if (!dbPassword.IsNullOrWhiteSpace()) csb.Password = dbPassword;
+        if (!dbUser.IsNullOrWhiteSpace()) csb.Username = dbUser;
 
         return csb.ConnectionString;
     }

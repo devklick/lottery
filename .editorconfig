@@ -369,3 +369,7 @@ dotnet_naming_style.s_camelcase.capitalization = camel_case
 [*.{js,ts,tsx}]
 indent_style = space
 indent_size = 2
+
+# Ignore diagnostics on generated migrations
+[src/Lottery.DB/Migrations/**.cs]
+generated_code = true

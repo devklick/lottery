@@ -108,6 +108,8 @@ public class IntegrationTestContext : IAsyncDisposable
            });
 
         await respawner.ResetAsync(dbConnection);
+
+        GC.SuppressFinalize(this);
     }
 }
 
