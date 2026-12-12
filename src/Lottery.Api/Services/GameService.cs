@@ -1,8 +1,6 @@
 using System.Security.Claims;
 
-using AutoMapper;
-
-using Lottery.Api.Mappings.Extensions;
+using Lottery.Api.Mappings;
 using Lottery.Api.Models.Game.Create;
 using Lottery.Api.Models.Game.Edit;
 using Lottery.Api.Models.Game.Get;
@@ -21,7 +19,6 @@ namespace Lottery.Api.Services;
 public class GameService(
     GameRepository gameRepository,
     UserService userService,
-    IMapper mapper,
     ResultService resultService)
 {
     public async Task<Result<CreateGameResponse>> CreateGame(CreateGameRequest request)
@@ -34,7 +31,7 @@ public class GameService(
         }
         var userId = userResult.Value.Id;
 
-        var entity = mapper.Map<Game>(request);
+        var entity = request.Body.ToGame();
         entity.CreatedById = userId;
 
         for (int i = 1; i <= request.Body.MaxSelections; i++)
@@ -58,7 +55,7 @@ public class GameService(
         return new Result<CreateGameResponse>
         {
             Status = ResultStatus.Ok,
-            Value = mapper.Map<CreateGameResponse>(game)
+            Value = game.ToCreateGameResponse()
         };
     }
 
@@ -99,7 +96,7 @@ public class GameService(
             Status = ResultStatus.Ok,
             Value = new SearchGamesResponse
             {
-                Items = mapper.Map<IEnumerable<SearchGamesResponseItem>>(games),
+                Items = games.Select(g => g.ToSearchGamesResponseItem()),
                 Limit = request.Query.Limit,
                 Page = request.Query.Page,
                 Total = total,
@@ -133,7 +130,7 @@ public class GameService(
             : new Result<GetGameResponse>
             {
                 Status = ResultStatus.Ok,
-                Value = mapper.Map<GetGameResponse>(game)
+                Value = game.ToGetGameResponse()
             };
     }
 
@@ -188,7 +185,8 @@ public class GameService(
             };
         }
 
-        var entity = mapper.MergeInto<Game>(current, request.Body);
+        var entity = current;
+        request.Body.ApplyTo(entity);
 
 
         var enabledSelectionsCount = entity.Selections.Count(s => s.State == ItemState.Enabled);
@@ -270,7 +268,7 @@ public class GameService(
         return new Result<EditGameResponse>
         {
             Status = ResultStatus.Ok,
-            Value = mapper.Map<EditGameResponse>(entity)
+            Value = entity.ToEditGameResponse()
         };
     }
 
@@ -304,7 +302,7 @@ public class GameService(
         return new Result<ResultGameResponse>
         {
             Status = ResultStatus.Ok,
-            Value = mapper.Map<ResultGameResponse>(result.Value)
+            Value = new ResultGameResponse()
         };
     }
-}
+}

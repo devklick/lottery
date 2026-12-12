@@ -1,7 +1,6 @@
 using System.Security.Claims;
 
-using AutoMapper;
-
+using Lottery.Api.Mappings;
 using Lottery.Api.Models.Account.ConfirmEmail;
 using Lottery.Api.Models.Account.ConfirmEmailChange;
 using Lottery.Api.Models.Account.ConfirmPassword;
@@ -32,7 +31,6 @@ namespace Lottery.Api.Services;
 
 public class UserService(
     UserManager<AppUser> userManager,
-    IMapper mapper,
     IOptions<UserServiceOptions> userServiceOptions,
     IOptions<CookieAuthenticationOptions> cookieOptions,
     SignInManager<AppUser> signInManager,
@@ -103,7 +101,7 @@ public class UserService(
 
     public async Task<Result<SignUpResponse>> CreateAccount(SignUpRequest request, IEnumerable<string>? roles = null)
     {
-        var appUser = mapper.Map<AppUser>(request);
+        var appUser = request.Body.ToAppUser();
 
         var userResult = await userManager.CreateAsync(appUser);
 
@@ -557,4 +555,4 @@ public class UserService(
         var dummyPassword = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
         user.PasswordHash = hasher.HashPassword(user, dummyPassword);
     }
-}
+}

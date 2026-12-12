@@ -38,7 +38,6 @@ public class Program
 
         builder.ConfigureEntityFramework<LotteryDBContext>("LOTTERY_API_DB_USER", "LOTTERY_API_DB_PASSWORD");
         ConfigureIdentity(builder);
-        ConfigureAutoMapper(builder);
         ConfigureServices(builder);
 
         builder.Services.AddControllers();
@@ -115,10 +114,5 @@ public class Program
         builder.Services.AddScoped<EntryRepository>();
         builder.Services.AddScoped<ResultRepository>();
         builder.Services.AddScoped<UserRepository>();
-    }
-
-    private static void ConfigureAutoMapper(WebApplicationBuilder builder)
-    {
-        builder.Services.AddAutoMapper(cfg => { }, typeof(Program));
     }
 }

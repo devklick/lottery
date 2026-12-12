@@ -1,7 +1,6 @@
 using System.Security.Claims;
 
-using AutoMapper;
-
+using Lottery.Api.Mappings;
 using Lottery.Api.Models.Entry.Create;
 using Lottery.DB.Entities.Dbo;
 using Lottery.Api.Models.Common;
@@ -20,7 +19,6 @@ public class EntryService(
     EntryRepository entryRepository,
     GameRepository gameRepository,
     UserService userService,
-    IMapper mapper,
     TimeProvider timeProvider)
 {
     public async Task<Result<CreateEntryResponse>> CreateEntry(CreateEntryRequest request)
@@ -75,7 +73,7 @@ public class EntryService(
         }
 
         // convert the entry request to an entry entity
-        var entry = mapper.Map<Entry>(request);
+        var entry = request.Body.ToEntry();
         entry.CreatedById = user.Id;
         entry.Selections = [];
 
@@ -153,7 +151,7 @@ public class EntryService(
             Status = ResultStatus.Ok,
             Value = new SearchEntriesResponse
             {
-                Items = mapper.Map<IEnumerable<SearchEntriesResponseItem>>(entries),
+                Items = entries.Select(e => e.ToSearchEntriesResponseItem()),
                 Limit = request.Query.Limit,
                 Page = request.Query.Page,
                 Total = total,
@@ -253,7 +251,7 @@ public class EntryService(
         return new Result<EditEntryResponse>
         {
             Status = ResultStatus.Ok,
-            Value = mapper.Map<EditEntryResponse>(entry)
+            Value = new EditEntryResponse()
         };
     }
-}
+}
