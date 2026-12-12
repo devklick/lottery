@@ -1,7 +1,6 @@
 ﻿using Lottery.DB.Context;
 using Lottery.DB.Extensions;
 using Lottery.Resulting;
-using Lottery.Resulting.Configuration;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
