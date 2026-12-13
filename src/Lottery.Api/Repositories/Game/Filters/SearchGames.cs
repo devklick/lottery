@@ -1,6 +1,6 @@
 using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Entities.Ref;
-using Lottery.DB.Repositories.Common;
+using Lottery.DB.Repository.Common;
 
 namespace Lottery.Api.Repositories.Game.Filters;
 

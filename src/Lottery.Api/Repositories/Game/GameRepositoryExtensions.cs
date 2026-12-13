@@ -5,7 +5,7 @@ using Lottery.Common.Comparers;
 using Lottery.Common.Extensions;
 
 using Lottery.DB.Entities.Dbo;
-using Lottery.DB.Repositories.Common;
+using Lottery.DB.Repository.Common;
 
 using GameEntity = Lottery.DB.Entities.Dbo.Game;
 

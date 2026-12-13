@@ -42,7 +42,7 @@ public abstract class ResultingTestBase(ITestContextAccessor testContextAccessor
     ///     .WithResults([1, 2, 3, 4, 5]));
     /// </code>
     /// </example>
-    protected async Task<GameEntity> ArrangeGameAsync(Func<GameBuilder, GameBuilder>? configure = null)
+    protected async Task<GameEntity> BuildGameAsync(Func<GameBuilder, GameBuilder>? configure = null)
     {
         await using var db = Context.CreateDbContext();
         var builder = new GameBuilder(Context.TimeProvider);

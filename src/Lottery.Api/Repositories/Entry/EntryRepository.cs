@@ -1,6 +1,6 @@
 using Lottery.Api.Repositories.Entry.Filters;
 using Lottery.DB.Context;
-using Lottery.DB.Repositories;
+using Lottery.DB.Repository;
 
 using Microsoft.EntityFrameworkCore;
 

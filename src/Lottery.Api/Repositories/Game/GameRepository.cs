@@ -4,8 +4,8 @@ using System.Linq.Expressions;
 
 using Lottery.Api.Repositories.Game.Filters;
 using Lottery.DB.Context;
-using Lottery.DB.Repositories;
-using Lottery.DB.Repositories.Common;
+using Lottery.DB.Repository;
+using Lottery.DB.Repository.Common;
 
 using Microsoft.EntityFrameworkCore;
 

@@ -1,7 +1,7 @@
 using Lottery.DB.Context;
 using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Entities.Ref;
-using Lottery.DB.Repositories;
+using Lottery.DB.Repository;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -17,8 +17,13 @@ public class ResultRepository(LotteryDBContext db, TimeProvider timeProvider) : 
             .Where(g => g.State == ItemState.Enabled)
             .Where(g => g.DrawTime <= _timeProvider.GetUtcNow())
             .Where(g => g.ResultedAt == null)
-            .Include(g => g.Selections)
+            // Only enabled selections can be drawn
+            .Include(g => g.Selections.Where(s => s.State == ItemState.Enabled))
             .Include(g => g.Prizes)
+            // Results will exist if a previous attempt failed after drawing but before
+            // allocating prizes. They're needed so the same results are re-used.
+            .Include(g => g.Results.Where(r => r.State == ItemState.Enabled))
+            .AsSplitQuery()
             .ToListAsync();
     }
 

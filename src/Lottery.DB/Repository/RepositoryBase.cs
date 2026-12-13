@@ -2,7 +2,7 @@ using Lottery.DB.Context;
 
 using Microsoft.EntityFrameworkCore;
 
-namespace Lottery.DB.Repositories;
+namespace Lottery.DB.Repository;
 
 public abstract class RepositoryBase<TContext>(TContext db) where TContext : LotteryDBContext
 {

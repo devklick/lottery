@@ -131,10 +131,10 @@ public partial class ResultService(
     {
         // game may have already been resulted but failed during prize allocation. 
         // if we already have results, grab the corresponding selections.
-        if (game.Results.Count == numbersToDraw)
+        if (game.Results.Count != 0)
         {
             return game.Selections
-                .Where(gs => game.Results.FirstOrDefault(r => r.Selection.SelectionNumber == gs.SelectionNumber) != null);
+                .Where(gs => game.Results.Any(r => r.SelectionId == gs.Id));
         }
 
         return winningNumbers.Any()

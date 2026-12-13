@@ -2,7 +2,7 @@ using Lottery.Api.Models.Common;
 using Lottery.Api.Repositories.User.Filters;
 using Lottery.DB.Context;
 using Lottery.DB.Entities.Idt;
-using Lottery.DB.Repositories;
+using Lottery.DB.Repository;
 
 using Microsoft.EntityFrameworkCore;
 

@@ -1,4 +1,4 @@
-namespace Lottery.DB.Repositories.Common;
+namespace Lottery.DB.Repository.Common;
 
 public enum SortDirection
 {

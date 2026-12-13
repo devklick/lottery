@@ -73,7 +73,7 @@ public class GameService(
                 SortBy = new SearchGames.GamesSorting()
                 {
                     Column = (SearchGames.SortCriteria)request.Query.SortBy,
-                    Direction = (DB.Repositories.Common.SortDirection)request.Query.SortDirection
+                    Direction = (DB.Repository.Common.SortDirection)request.Query.SortDirection
                 },
             },
             selectionsFilter: new SearchGames.SelectionsFilter
