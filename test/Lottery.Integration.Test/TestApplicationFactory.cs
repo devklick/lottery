@@ -1,12 +1,16 @@
 using Lottery.Api;
+using Lottery.Api.Services.Email;
 using Lottery.DB.Context;
 using Lottery.DB.Extensions;
+using Lottery.Integration.Test.Abstractions;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Testcontainers.PostgreSql;
 
@@ -24,9 +28,20 @@ public class TestApplicationFactory(
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        // Program reads these directly from the process environment (not IConfiguration),
+        // so they can't be stubbed through the in-memory configuration below.
+        Environment.SetEnvironmentVariable("LOTTERY_UI_PORT", "3000");
+
         builder.ConfigureServices(services =>
         {
-            services.Remove(services.Single(s => s.ServiceType == typeof(DbContextOptions<LotteryDBContext>)));
+            // Never send real emails from tests. This also means EMAIL_API_KEY is not required.
+            services.Remove(services.Single(s => s.ServiceType == typeof(IEmailService)));
+            services.AddScoped<IEmailService, FakeEmailService>();
+
+            // Replace the API's DB configuration. AddDbContext also registers its configuration action
+            // separately, so that must be removed too, otherwise both configurations are applied.
+            services.RemoveAll<DbContextOptions<LotteryDBContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<LotteryDBContext>>();
             services.AddDbContext<LotteryDBContext>(options => options.UseNpgsql(postgres.GetConnectionString(), o => o.MapLotteryEnums()));
 
             services.Remove(services.Single(s => s.ServiceType == typeof(TimeProvider)));

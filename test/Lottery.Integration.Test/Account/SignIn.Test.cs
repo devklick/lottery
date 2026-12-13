@@ -19,7 +19,7 @@ namespace Lottery.Integration.Test.Account;
 public class SignInTest(ITestContextAccessor testContextAccessor, IntegrationTestFixture fixture) : IntegrationTestBase(testContextAccessor, fixture)
 {
     [Theory]
-    [InlineData(null, "value", "Username")]
+    [InlineData(null, "value", "UsernameOrEmail")]
     [InlineData("value", null, "Password")]
     public async Task SignIn_MissingField_BadRequest(string? username, string? password, string field)
     {

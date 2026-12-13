@@ -19,7 +19,8 @@ namespace Lottery.Api.Services;
 public class GameService(
     GameRepository gameRepository,
     UserService userService,
-    ResultService resultService)
+    ResultService resultService,
+    TimeProvider timeProvider)
 {
     public async Task<Result<CreateGameResponse>> CreateGame(CreateGameRequest request)
     {
@@ -96,7 +97,7 @@ public class GameService(
             Status = ResultStatus.Ok,
             Value = new SearchGamesResponse
             {
-                Items = games.Select(g => g.ToSearchGamesResponseItem()),
+                Items = games.Select(g => g.ToSearchGamesResponseItem(timeProvider.GetUtcNow())),
                 Limit = request.Query.Limit,
                 Page = request.Query.Page,
                 Total = total,
@@ -130,7 +131,7 @@ public class GameService(
             : new Result<GetGameResponse>
             {
                 Status = ResultStatus.Ok,
-                Value = game.ToGetGameResponse()
+                Value = game.ToGetGameResponse(timeProvider.GetUtcNow())
             };
     }
 
@@ -176,12 +177,13 @@ public class GameService(
             || request.Body.SelectionsRequiredForEntry != current.SelectionsRequiredForEntry
             || request.Body.StartTime != current.StartTime;
 
-        if (requireFutureGame && current.GameStatus != GameStatus.Future)
+        var currentStatus = current.GetGameStatus(timeProvider.GetUtcNow());
+        if (requireFutureGame && currentStatus != GameStatus.Future)
         {
             return new Result<EditGameResponse>
             {
                 Status = ResultStatus.BadRequest,
-                Messages = [new() { Value = $"The specified changes cannot be applied while the game is in the {current.GameStatus} state" }]
+                Messages = [new() { Value = $"The specified changes cannot be applied while the game is in the {currentStatus} state" }]
             };
         }
 
@@ -268,7 +270,7 @@ public class GameService(
         return new Result<EditGameResponse>
         {
             Status = ResultStatus.Ok,
-            Value = entity.ToEditGameResponse()
+            Value = entity.ToEditGameResponse(timeProvider.GetUtcNow())
         };
     }
 

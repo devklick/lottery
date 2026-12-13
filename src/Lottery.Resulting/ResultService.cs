@@ -46,21 +46,22 @@ public partial class ResultService(
     {
         LogTraceResultGame(nameof(ResultGame), game.Id, winningNumbers);
 
-        if (game.GameStatus != GameStatus.Closed)
-        {
-            return new Result<Game>
-            {
-                Status = ResultStatus.BadRequest,
-                Messages = [new() { Value = $"Unable to result game {game.Id} while its in a {game.GameStatus} state" }]
-            };
-        }
-
         if (!settings.Value.AllowManualResulting && winningNumbers.Any())
         {
             return new Result<Game>
             {
                 Status = ResultStatus.BadRequest,
-                Messages = [new() { Value = $"Deterministic winning numbers only supported in development environment" }]
+                Messages = [new() { Value = "Deterministic winning numbers is disabled" }]
+            };
+        }
+
+        var gameStatus = game.GetGameStatus(timeProvider.GetUtcNow());
+        if (gameStatus != GameStatus.Closed)
+        {
+            return new Result<Game>
+            {
+                Status = ResultStatus.BadRequest,
+                Messages = [new() { Value = $"Unable to result game {game.Id} while its in a {gameStatus} state" }]
             };
         }
 
@@ -128,6 +129,14 @@ public partial class ResultService(
 
     private static IEnumerable<GameSelection> GetWinningSelections(Game game, IEnumerable<int> winningNumbers, int numbersToDraw)
     {
+        // game may have already been resulted but failed during prize allocation. 
+        // if we already have results, grab the corresponding selections.
+        if (game.Results.Count == numbersToDraw)
+        {
+            return game.Selections
+                .Where(gs => game.Results.FirstOrDefault(r => r.Selection.SelectionNumber == gs.SelectionNumber) != null);
+        }
+
         return winningNumbers.Any()
             ? game.Selections.Where(gs => winningNumbers.Contains(gs.SelectionNumber))
             : Rng.TakeRandom(game.Selections, numbersToDraw);

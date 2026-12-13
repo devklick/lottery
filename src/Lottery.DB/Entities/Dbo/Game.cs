@@ -85,17 +85,20 @@ public class Game : EntityObject
 
     #region Helpers
     /// <summary>
-    /// Helper to indicate what state the game is in
+    /// Determines what state the game is in at the given time.
+    ///
+    /// Pass the current time from the app's <see cref="TimeProvider"/>, rather
+    /// than <see cref="DateTime.UtcNow"/>, so that every component (and test)
+    /// agrees on what "now" is.
     /// </summary>
-    public GameStatus GameStatus
+    public GameStatus GetGameStatus(DateTimeOffset utcNow)
     {
-        get
-        {
-            if (ResultedAt.HasValue) return GameStatus.Resulted;
-            else if (StartTime > DateTime.UtcNow) return GameStatus.Future;
-            else if (DrawTime > DateTime.UtcNow) return GameStatus.Open;
-            return GameStatus.Closed;
-        }
+        var now = utcNow.UtcDateTime;
+
+        if (ResultedAt.HasValue) return GameStatus.Resulted;
+        if (StartTime > now) return GameStatus.Future;
+        if (DrawTime > now) return GameStatus.Open;
+        return GameStatus.Closed;
     }
     #endregion
 }

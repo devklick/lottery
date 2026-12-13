@@ -2,9 +2,8 @@
 
 using Testcontainers.PostgreSql;
 
-using Lottery.DB.Context;
-using Lottery.DB.Extensions;
 using Lottery.Integration.Test.Abstractions;
+using Lottery.Integration.Test.Data;
 namespace Lottery.Integration.Test;
 
 
@@ -25,7 +24,11 @@ public class IntegrationTestCollection : ICollectionFixture<IntegrationTestFixtu
 public class IntegrationTestFixture : IAsyncLifetime
 {
     private PostgreSqlContainer _container = null!;
-    private string ConnectionString => _container.GetConnectionString();
+
+    /// <summary>
+    /// The connection string for the shared test database.
+    /// </summary>
+    public string ConnectionString => _container.GetConnectionString();
 
     /// <summary>
     /// Creates a new <see cref="IntegrationTestContext"/> so that each test can
@@ -57,10 +60,7 @@ public class IntegrationTestFixture : IAsyncLifetime
 
         await _container.StartAsync();
 
-        using var migrationContext = new LotteryDBContext(
-            new DbContextOptionsBuilder<LotteryDBContext>()
-                .UseNpgsql(ConnectionString, o => o.MapLotteryEnums())
-                .Options);
+        using var migrationContext = TestDatabase.CreateDbContext(ConnectionString);
 
         await migrationContext.Database.MigrateAsync();
     }

@@ -56,7 +56,7 @@ public static class GameMappings
     #endregion
 
     #region Get
-    public static SearchGamesResponseItem ToSearchGamesResponseItem(this Game game) => new()
+    public static SearchGamesResponseItem ToSearchGamesResponseItem(this Game game, DateTimeOffset utcNow) => new()
     {
         Id = game.Id,
         Name = game.Name,
@@ -64,7 +64,7 @@ public static class GameMappings
         CloseTime = game.CloseTime,
         DrawTime = game.DrawTime,
         SelectionsRequiredForEntry = game.SelectionsRequiredForEntry,
-        GameStatus = game.GameStatus,
+        GameStatus = game.GetGameStatus(utcNow),
         Selections = [.. game.Selections.Select(s => new SearchGamesResponseItem.Selection
         {
             Id = s.Id,
@@ -84,7 +84,7 @@ public static class GameMappings
         })],
     };
 
-    public static GetGameResponse ToGetGameResponse(this Game game) => new()
+    public static GetGameResponse ToGetGameResponse(this Game game, DateTimeOffset utcNow) => new()
     {
         Id = game.Id,
         StartTime = game.StartTime,
@@ -94,7 +94,7 @@ public static class GameMappings
         Name = game.Name,
         SelectionsRequiredForEntry = game.SelectionsRequiredForEntry,
         MaxEntriesPerPlayer = game.MaxEntriesPerPlayer,
-        GameStatus = game.GameStatus,
+        GameStatus = game.GetGameStatus(utcNow),
         State = game.State,
         Selections = [.. game.Selections.Select(s => new GetGameResponse.Selection
         {
@@ -131,7 +131,7 @@ public static class GameMappings
         game.State = body.State;
     }
 
-    public static EditGameResponse ToEditGameResponse(this Game game) => new()
+    public static EditGameResponse ToEditGameResponse(this Game game, DateTimeOffset utcNow) => new()
     {
         Id = game.Id,
         StartTime = game.StartTime,
@@ -140,7 +140,7 @@ public static class GameMappings
         ResultedAt = game.ResultedAt,
         Name = game.Name,
         SelectionsRequiredForEntry = game.SelectionsRequiredForEntry,
-        GameStatus = game.GameStatus,
+        GameStatus = game.GetGameStatus(utcNow),
         Selections = [.. game.Selections.Select(s => new EditGameResponse.Selection
         {
             Id = s.Id,

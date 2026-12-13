@@ -1,17 +1,7 @@
-using Lottery.Api.Services.Options;
-using Lottery.DB.Context;
-using Lottery.DB.Extensions;
-using Lottery.DB.Entities.Idt;
 using Lottery.Integration.Test.Abstractions;
 using Lottery.Integration.Test.Data;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-
-using Npgsql;
-
-using Respawn;
 
 using Testcontainers.PostgreSql;
 
@@ -34,7 +24,6 @@ public class IntegrationTestContext : IAsyncDisposable
 
     private readonly TestApplicationFactory _factory;
     private readonly string _connectionString;
-    private readonly LotteryDBContext _seedContext;
     private readonly bool _shouldSeed;
 
     public IntegrationTestContext(FakeTimeProvider timeProvider, TestApplicationFactory factory, string connectionString, bool seed = true)
@@ -44,10 +33,6 @@ public class IntegrationTestContext : IAsyncDisposable
         Client = _factory.CreateClient();
         _connectionString = connectionString;
         _shouldSeed = seed;
-
-        _seedContext = new LotteryDBContext(new DbContextOptionsBuilder<LotteryDBContext>()
-            .UseNpgsql(connectionString, o => o.MapLotteryEnums())
-            .Options);
     }
 
     public static async Task<IntegrationTestContext> CreateAsync(FakeTimeProvider timeProvider, TestApplicationFactory factory, string connectionString, bool seed = true)
@@ -70,16 +55,7 @@ public class IntegrationTestContext : IAsyncDisposable
     private async Task SeedData()
     {
         if (!_shouldSeed) return;
-        await _seedContext.Users.AddRangeAsync(TestUsers.ServiceUser, TestUsers.AppUser1, TestUsers.AppUser2, TestUsers.GameAdminUser);
-        await _seedContext.Roles.AddRangeAsync(TestUsers.ServiceRole, TestUsers.BasicRole, TestUsers.GameAdminRole);
-        await _seedContext.UserRoles.AddRangeAsync(
-            new AppUserRole { RoleId = TestUsers.ServiceRole.Id, UserId = TestUsers.ServiceUser.Id },
-            new AppUserRole { RoleId = TestUsers.BasicRole.Id, UserId = TestUsers.AppUser1.Id },
-            new AppUserRole { RoleId = TestUsers.BasicRole.Id, UserId = TestUsers.AppUser2.Id },
-            new AppUserRole { RoleId = TestUsers.GameAdminRole.Id, UserId = TestUsers.GameAdminUser.Id }
-        );
-
-        await _seedContext.SaveChangesAsync();
+        await TestDatabase.SeedCoreDataAsync(_connectionString);
     }
 
     /// <summary>
@@ -90,27 +66,13 @@ public class IntegrationTestContext : IAsyncDisposable
     /// <returns></returns>
     public async ValueTask DisposeAsync()
     {
-        await _seedContext.DisposeAsync();
         await _factory.DisposeAsync();
         Client.Dispose();
+        GC.SuppressFinalize(this);
 
         if (!_shouldSeed) return;
 
-        using var dbConnection = new NpgsqlConnection(_connectionString);
-
-        await dbConnection.OpenAsync();
-
-        var respawner = await Respawner.CreateAsync(
-           dbConnection,
-           new RespawnerOptions
-           {
-               DbAdapter = DbAdapter.Postgres,
-               TablesToIgnore = ["__EFMigrationsHistory"],
-           });
-
-        await respawner.ResetAsync(dbConnection);
-
-        GC.SuppressFinalize(this);
+        await TestDatabase.ResetAsync(_connectionString);
     }
 }
 

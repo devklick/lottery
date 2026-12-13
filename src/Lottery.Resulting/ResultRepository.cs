@@ -14,7 +14,9 @@ public class ResultRepository(LotteryDBContext db, TimeProvider timeProvider) : 
     public async Task<List<Game>> GetGamesToResult()
     {
         return await _db.Games
-            .Where(g => g.State == ItemState.Enabled && g.DrawTime <= _timeProvider.GetUtcNow())
+            .Where(g => g.State == ItemState.Enabled)
+            .Where(g => g.DrawTime <= _timeProvider.GetUtcNow())
+            .Where(g => g.ResultedAt == null)
             .Include(g => g.Selections)
             .Include(g => g.Prizes)
             .ToListAsync();
