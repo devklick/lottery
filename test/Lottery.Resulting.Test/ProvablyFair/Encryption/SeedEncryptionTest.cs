@@ -153,6 +153,52 @@ public class SeedEncryptionTest
 
     #endregion
 
+    #region Key rotation
+
+    [Fact]
+    public void Decrypt_SeedEncryptedWithARetiredKey_UsesThatKey()
+    {
+        using var oldKey = RSA.Create(3072);
+        using var oldEncryptor = new SeedEncryptor(PublicKeyOf(oldKey));
+        using var newEncryptor = new SeedEncryptor(TestSeedKeys.CreatePublicKey());
+        using var decryptor = new SeedDecryptor(TestSeedKeys.CreatePrivateKey(), [RSA.Create(oldKey.ExportParameters(true))]);
+        var oldSeed = NewSeed();
+        var newSeed = NewSeed();
+
+        var (oldCiphertext, oldKeyId) = oldEncryptor.Encrypt(oldSeed);
+        var (newCiphertext, newKeyId) = newEncryptor.Encrypt(newSeed);
+
+        Assert.Equal(oldSeed, decryptor.Decrypt(oldCiphertext, oldKeyId));
+        Assert.Equal(newSeed, decryptor.Decrypt(newCiphertext, newKeyId));
+        Assert.Equal(newEncryptor.KeyId, decryptor.KeyId);
+        Assert.Equal([oldEncryptor.KeyId], decryptor.RetiredKeyIds);
+    }
+
+    [Fact]
+    public void Decryptor_RetiredKeyIsPublic_Throws()
+    {
+        using var oldKey = RSA.Create(3072);
+
+        Assert.Throws<ArgumentException>("retiredPrivateKeys",
+            () => new SeedDecryptor(TestSeedKeys.CreatePrivateKey(), [PublicKeyOf(oldKey)]));
+    }
+
+    [Fact]
+    public void Decryptor_RetiredKeySmallerThan3072Bits_Throws()
+    {
+        Assert.Throws<ArgumentException>("retiredPrivateKeys",
+            () => new SeedDecryptor(TestSeedKeys.CreatePrivateKey(), [RSA.Create(2048)]));
+    }
+
+    [Fact]
+    public void Decryptor_SameKeyGivenTwice_Throws()
+    {
+        Assert.Throws<ArgumentException>("retiredPrivateKeys",
+            () => new SeedDecryptor(TestSeedKeys.CreatePrivateKey(), [TestSeedKeys.CreatePrivateKey()]));
+    }
+
+    #endregion
+
     #region Keys
 
     [Fact]

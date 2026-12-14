@@ -39,6 +39,17 @@ public class GameDrawSecret
     [Required]
     public required byte[] EncryptedSeed { get; set; }
 
+    /// <summary>
+    /// Identifies the key pair <see cref="EncryptedSeed"/> was encrypted with: the SHA-256 fingerprint of the
+    /// public key, as lowercase hex (see <c>Lottery.Resulting.ProvablyFair.Encryption.SeedEncryptor.KeyId</c>).
+    ///
+    /// Lets the resulting service pick the matching private key, so that keys can be rotated: seeds encrypted
+    /// with an old key can still be decrypted while the resulting service holds that key.
+    /// Always set and changed together with <see cref="EncryptedSeed"/>.
+    /// </summary>
+    [Required, StringLength(64)]
+    public required string KeyId { get; set; }
+
     #region Navigation Properties
     /// <summary>
     /// The draw that this secret belongs to.

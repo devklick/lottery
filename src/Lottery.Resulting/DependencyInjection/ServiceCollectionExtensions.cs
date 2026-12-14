@@ -27,11 +27,15 @@ public static partial class ServiceCollectionExtensions
             .ValidateOnStart();
 
         services.AddSingleton(sp =>
-            new SeedEncryptor(sp.LoadKey<SeedEncryptorOptions>(options => options.PublicKeyPath)));
+            new SeedEncryptor(LoadKey(sp.GetRequiredService<IOptions<SeedEncryptorOptions>>().Value.PublicKeyPath)));
 
+        // Registered as a hosted service so that the encryptor is created when the app starts. The host resolves
+        // every hosted service on startup, which runs this factory, which resolves the SeedEncryptor singleton:
+        // that loads and checks the key, and throws if it's missing or invalid, stopping the app starting.
+        // Otherwise nothing would ask for the encryptor until the first game is created, and a bad key would only
+        // be found then. The check itself only logs the key id.
         services.AddHostedService(sp => new SeedKeyStartupCheck(
-            "encryption (public)",
-            sp.GetRequiredService<SeedEncryptor>().KeyId,
+            [("encryption (public)", sp.GetRequiredService<SeedEncryptor>().KeyId)],
             sp.GetRequiredService<ILogger<SeedKeyStartupCheck>>()));
 
         return services;
@@ -51,22 +55,48 @@ public static partial class ServiceCollectionExtensions
             .ValidateOnStart();
 
         services.AddSingleton(sp =>
-            new SeedDecryptor(sp.LoadKey<SeedDecryptorOptions>(options => options.PrivateKeyPath)));
+        {
+            var options = sp.GetRequiredService<IOptions<SeedDecryptorOptions>>().Value;
+            var keys = new List<RSA>();
+            try
+            {
+                foreach (var path in options.RetiredPrivateKeyPaths.Prepend(options.PrivateKeyPath))
+                {
+                    keys.Add(LoadKey(path));
+                }
+                return new SeedDecryptor(keys[0], keys.Skip(1));
+            }
+            catch
+            {
+                keys.ForEach(key => key.Dispose());
+                throw;
+            }
+        });
 
-        services.AddHostedService(sp => new SeedKeyStartupCheck(
-            "decryption (private)",
-            sp.GetRequiredService<SeedDecryptor>().KeyId,
-            sp.GetRequiredService<ILogger<SeedKeyStartupCheck>>()));
+        // Registered as a hosted service so that the decryptor is created when the app starts. The host resolves
+        // every hosted service on startup, which runs this factory, which resolves the SeedDecryptor singleton:
+        // that loads and checks the keys, and throws if any is missing or invalid, stopping the app starting.
+        // Otherwise nothing would ask for the decryptor until the first draw, possibly days later, and a bad key
+        // would only be found then. The check itself only logs the key ids.
+        services.AddHostedService(sp =>
+        {
+            var decryptor = sp.GetRequiredService<SeedDecryptor>();
+            return new SeedKeyStartupCheck(
+                [
+                    ("decryption (private)", decryptor.KeyId),
+                    .. decryptor.RetiredKeyIds.Select(keyId => ("retired decryption (private)", keyId)),
+                ],
+                sp.GetRequiredService<ILogger<SeedKeyStartupCheck>>());
+        });
 
         return services;
     }
 
     /// <summary>
-    /// Reads a PEM key from the path given by the options.
+    /// Reads a PEM key from a file.
     /// </summary>
-    private static RSA LoadKey<TOptions>(this IServiceProvider sp, Func<TOptions, string> getPath) where TOptions : class
+    private static RSA LoadKey(string path)
     {
-        var path = getPath(sp.GetRequiredService<IOptions<TOptions>>().Value);
         var rsa = RSA.Create();
         try
         {
@@ -81,15 +111,23 @@ public static partial class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Creating this at startup creates the encryptor or decryptor, which loads and checks the key.
-    /// Logs the key id, so it can be compared between the API and the resulting service.
+    /// Logs the key ids at startup, so they can be compared between the API and the resulting service.
+    ///
+    /// Its registration is what makes a bad key stop the app starting: the factory that creates it resolves the
+    /// encryptor or decryptor, which loads and checks the keys (see <see cref="AddSeedEncryptor"/> and
+    /// <see cref="AddSeedDecryptor"/>). This class itself only logs.
     /// </summary>
-    private sealed partial class SeedKeyStartupCheck(string keyType, string keyId, ILogger<SeedKeyStartupCheck> logger)
+    private sealed partial class SeedKeyStartupCheck(
+        IReadOnlyList<(string KeyType, string KeyId)> keys,
+        ILogger<SeedKeyStartupCheck> logger)
         : IHostedService
     {
         public Task StartAsync(CancellationToken cancellationToken)
         {
-            LogKeyLoaded(keyType, keyId);
+            foreach (var (keyType, keyId) in keys)
+            {
+                LogKeyLoaded(keyType, keyId);
+            }
             return Task.CompletedTask;
         }
 

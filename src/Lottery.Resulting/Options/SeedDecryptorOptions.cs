@@ -20,4 +20,12 @@ public class SeedDecryptorOptions
     /// </summary>
     [Required]
     public string PrivateKeyPath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Paths to previous private keys (PEM), kept after the key pair is rotated so that seeds encrypted with them
+    /// can still be decrypted. Remove a key once every game whose seed was encrypted with it has been resulted.
+    ///
+    /// Optional. As configuration: <c>SeedEncryption:RetiredPrivateKeyPaths:0</c>, <c>…:1</c>, and so on.
+    /// </summary>
+    public List<string> RetiredPrivateKeyPaths { get; set; } = [];
 }

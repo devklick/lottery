@@ -18,7 +18,7 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214094843_SplitGameDrawSecret";
+    public override string LastMigrationId => "20261214202234_AddGameDrawSecretKeyId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -358,6 +358,12 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("bytea")
                     .HasColumnName("encrypted_seed");
+
+                b.Property<string>("KeyId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("key_id");
 
                 b.HasKey("GameId");
 

@@ -19,14 +19,23 @@ namespace Lottery.Resulting.Test.ProvablyFair.Encryption;
 /// </summary>
 public class SeedEncryptionRegistrationTest
 {
-    private static IHost BuildHost(Action<IServiceCollection, IConfiguration> register, string? publicKeyPath = null, string? privateKeyPath = null)
+    private static IHost BuildHost(
+        Action<IServiceCollection, IConfiguration> register,
+        string? publicKeyPath = null,
+        string? privateKeyPath = null,
+        string[]? retiredPrivateKeyPaths = null)
     {
         var builder = Host.CreateApplicationBuilder();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var config = new Dictionary<string, string?>
         {
             ["SeedEncryption:PublicKeyPath"] = publicKeyPath,
             ["SeedEncryption:PrivateKeyPath"] = privateKeyPath,
-        });
+        };
+        for (var i = 0; i < (retiredPrivateKeyPaths?.Length ?? 0); i++)
+        {
+            config[$"SeedEncryption:RetiredPrivateKeyPaths:{i}"] = retiredPrivateKeyPaths![i];
+        }
+        builder.Configuration.AddInMemoryCollection(config);
         builder.Logging.ClearProviders();
         builder.Logging.AddProvider(new CapturingLoggerProvider());
         register(builder.Services, builder.Configuration);
@@ -62,6 +71,35 @@ public class SeedEncryptionRegistrationTest
         Assert.Equal(expected.KeyId, decryptor.KeyId);
         Assert.Contains(CapturingLoggerProvider.Messages(host), m => m.Contains(decryptor.KeyId));
         await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Decryptor_LoadsRetiredKeys_AndLogsTheirKeyIds()
+    {
+        using var oldKey = RSA.Create(3072);
+        var oldKeyPath = TestSeedKeys.WriteKeyFile(oldKey.ExportPkcs8PrivateKeyPem());
+        using var oldEncryptor = new SeedEncryptor(RSA.Create(oldKey.ExportParameters(false)));
+        using var host = BuildHost(AddDecryptor, privateKeyPath: TestSeedKeys.PrivateKeyPath, retiredPrivateKeyPaths: [oldKeyPath]);
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+
+        var decryptor = host.Services.GetRequiredService<SeedDecryptor>();
+        Assert.Equal([oldEncryptor.KeyId], decryptor.RetiredKeyIds);
+        Assert.Contains(CapturingLoggerProvider.Messages(host), m => m.Contains("retired") && m.Contains(oldEncryptor.KeyId));
+        var seed = RandomNumberGenerator.GetBytes(32);
+        var (ciphertext, keyId) = oldEncryptor.Encrypt(seed);
+        Assert.Equal(seed, decryptor.Decrypt(ciphertext, keyId));
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Decryptor_RetiredKeyFileDoesNotExist_FailsAtStartup()
+    {
+        using var host = BuildHost(AddDecryptor,
+            privateKeyPath: TestSeedKeys.PrivateKeyPath,
+            retiredPrivateKeyPaths: [Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pem")]);
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() => host.StartAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

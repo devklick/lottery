@@ -17,7 +17,8 @@ public static class DatabaseUsers
         await GrantTablePrivileges(context, apiDBUserRole, ["SELECT", "INSERT", "UPDATE", "DELETE"], Schemas);
         // The API creates and replaces draw secrets, but must not be able to read the seed.
         // It can read game_id, which UPDATE and DELETE need in order to find the rows to change.
-        await GrantDrawSecretPrivileges(context, apiDBUserRole, "SELECT (game_id), INSERT, UPDATE (encrypted_seed), DELETE");
+        // It can replace the seed, with the id of the key it was encrypted with, but can't move a secret to another game.
+        await GrantDrawSecretPrivileges(context, apiDBUserRole, "SELECT (game_id), INSERT, UPDATE (encrypted_seed, key_id), DELETE");
         await IdempotentCreateUser(context, apiDBUser, Env.GetRequiredEnvVar("LOTTERY_API_DB_PASSWORD"));
         await GrantRoleToUser(context, apiDBUserRole, apiDBUser);
 

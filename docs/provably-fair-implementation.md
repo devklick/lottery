@@ -69,18 +69,28 @@ unencrypted, in the same database as the seeds.
 - [x] Local development (outside Docker): user secrets, each service with only its own key:
   `dotnet user-secrets set SeedEncryption:PublicKeyPath <path> --project src/Lottery.Api` and
   `dotnet user-secrets set SeedEncryption:PrivateKeyPath <path> --project src/Lottery.ResultService`.
-- [ ] Key identifier, so keys can be rotated: `GameDrawSecret.KeyId`, the SHA-256 fingerprint of the public key
-  (lowercase hex) used for the seed. Migration. The API also needs `UPDATE` on `key_id` in `DatabaseUsers`
-  (alongside `encrypted_seed`).
-  - Rotation: the API switches to the new public key; the resulting service keeps the old private keys
-    (e.g. `LOTTERY_SEED_PRIVATE_KEYS`, several PEMs) until every game encrypted with them has been resulted.
-    Decrypting with an unknown `KeyId` is an error, not a fallback to another key.
+- [x] Key identifier, so keys can be rotated: `GameDrawSecret.KeyId`, the SHA-256 fingerprint of the public key
+  (lowercase hex) used for the seed. Migration `AddGameDrawSecretKeyId`. The API can update `key_id` along with
+  `encrypted_seed`, but can't read it.
+- [x] Retired keys: `SeedDecryptor` holds the current private key and any retired ones
+  (`SeedEncryption:RetiredPrivateKeyPaths`), and decrypts each seed with the key its `KeyId` names. An unknown
+  `KeyId` is an error, never a fallback to another key.
 - [x] Unit tests (`test/Lottery.Resulting.Test`): a round trip succeeds; encryption is randomised; tampered
   ciphertext, the wrong private key and an unknown `KeyId` fail; failures don't include the seed or ciphertext;
   `KeyId` matches the `openssl` fingerprint; key checks; and the registration fails at startup for a missing,
   invalid, wrong-type or too-small key.
 - [x] Integration tests: `TestSeedKeys` (`Lottery.Test.Common`) generates a key pair per test run; the test factory
   gives the API the public key.
+
+**Rotating the key pair:**
+
+1. Generate a new key pair, and back up the new private key.
+2. Resulting service: make the new private key `PrivateKeyPath`, and add the old one to `RetiredPrivateKeyPaths`
+   (in Docker, as another secret: `SeedEncryption__RetiredPrivateKeyPaths__0: /run/secrets/...`). Restart it.
+3. API: switch `PublicKeyPath` to the new public key, and restart it. Check the logged key ids match the resulting
+   service's current key.
+4. Once every game whose secret has the old `KeyId` has been resulted (or voided), remove the old key from
+   `RetiredPrivateKeyPaths`. Its seeds have all been revealed by then, so the old key is no longer needed.
 
 The API can't check its own encryption (it has no private key), so a wrong public key is only found by the resulting
 service. The integrity check when a game opens (phase 7, voiding) catches this before entries close, and both
