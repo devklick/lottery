@@ -81,6 +81,14 @@ public class Game : EntityObject
 
     public List<GameResult> Results { get; set; } = [];
 
+    /// <summary>
+    /// The inputs to the game's provably fair draw.
+    ///
+    /// Null for games created before provably fair resulting, or if not included
+    /// in the query fetching the game.
+    /// </summary>
+    public GameDraw? Draw { get; set; }
+
     #endregion
 
     #region Helpers

@@ -20,6 +20,7 @@ public class LotteryDBContext(DbContextOptions<LotteryDBContext> options)
 {
     public DbSet<Game> Games { get; set; }
     public DbSet<GameSelection> GameSelections { get; set; }
+    public DbSet<GameDraw> GameDraws { get; set; }
     public DbSet<GameResult> GameResults { get; set; }
     public DbSet<GamePrize> GamePrizes { get; set; }
     public DbSet<Entry> Entries { get; set; }
