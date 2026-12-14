@@ -30,7 +30,7 @@ Problems in the current resulting process that would get in the way of everythin
 
 - [x] [provably-fair.md](provably-fair.md): guarantees, encodings, version 1, lifecycle, verification,
   reference implementation and test vectors.
-- [ ] Decide the voiding policy (see "Operator commitments" in the specification), and update the specification.
+- [x] Decide the voiding policy (see "Operator commitments" in the specification), and update the specification.
 
 ## Phase 2: Data model
 
@@ -123,12 +123,22 @@ Pure code with no I/O, implementing the specification exactly.
 - [ ] Manual numbers (only when `AllowManualResulting` is enabled): result mode `Manual`. Reveal the seed
   anyway; the results won't verify, which correctly shows they weren't drawn.
 - [ ] `ResultWorker`: treat "not ready" as normal; log real failures without stopping (phase 0).
+- [ ] Voiding (see "Operator commitments" in the specification):
+  - A voided state on the game (e.g. `VoidedAt` and `VoidReason`), with a `Voided` game status; voided
+    games are never resulted, and get no prizes.
+  - Integrity checks when the game opens and when it closes: the seed decrypts and matches the
+    commitment, and the configuration can be drawn. A failure voids the game.
+  - Void the game if the round isn't available and verified within 7 days of the draw time, or the seed
+    fails its check at draw time.
+  - Reveal the seed when voiding, if it can be decrypted.
+  - Notify players.
 - [ ] Integration tests (with a stubbed beacon client and the fake time provider):
   - Before the round is available, the game isn't resulted; after, it is.
   - The results match the specification's algorithm for the stored inputs.
   - The revealed seed matches the commitment.
   - A commitment mismatch stops resulting.
   - Legacy games are still resulted.
+  - Each voiding reason voids the game, reveals the seed, and assigns no prizes.
 
 ## Phase 8: Verification for players
 
@@ -150,5 +160,5 @@ Pure code with no I/O, implementing the specification exactly.
 - [ ] Unit tests, test vectors and browser verification all agree.
 - [ ] Integration tests cover create → draw → verify end to end.
 - [ ] The seed never appears in logs (check the `LoggerMessage` templates) or API responses.
-- [ ] The voiding policy is decided and published in the specification.
+- [x] The voiding policy is decided and published in the specification.
 - [ ] `AllowManualResulting` is `false` in every non-local environment (the default in Docker).

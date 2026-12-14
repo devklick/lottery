@@ -121,14 +121,29 @@ While a game is in the future state its draw time may change. The round is then 
 new draw time. The seed and commitment do not change. No changes are possible once the game has opened,
 so the round is fixed before any entries are made.
 
+### Game opens and closes
+
+Before the round can be published, the game's inputs are checked, so that any problem with them is found
+while nobody can know the result (see [Operator commitments](#operator-commitments)):
+
+- the seed can be decrypted, and matches the commitment;
+- the game's configuration can be drawn: it has a top prize, and at least as many enabled selection
+  numbers as the top prize's match count.
+
+The checks run when the game opens and again when it closes. A game that fails them is voided.
+(Running them at opening as well matters when a game closes at its draw time, as the round is then
+published at the same moment it closes.)
+
 ### Draw
 
 The draw happens when the round has been published (at or shortly after the game's draw time). Until
-then, resulting waits and retries.
+then, resulting waits and retries. If the round can't be fetched and verified within **7 days** of the
+draw time, the game is voided.
 
 1. Fetch the round from a public endpoint and verify it (see [Verification](#verification), steps 2 and 3).
-2. Decrypt the seed and check it against the commitment. A mismatch indicates corruption or tampering:
-   resulting stops and the game is not resulted.
+2. Decrypt the seed and check it against the commitment. This was already checked when the game opened
+   and closed, so a failure here indicates corruption or tampering since then: the game is voided, and
+   is not drawn.
 3. Calculate the winning numbers.
 4. In one transaction, store the results and the revealed seed, the beacon randomness and signature,
    assign prizes, and mark the game as resulted.
@@ -254,10 +269,36 @@ that it is discarded.
 
 ## Operator commitments
 
-- Every game is resulted using its committed inputs. A game is never re-drawn.
-- **To decide:** the policy for voiding a game (e.g. if the beacon round never becomes available), and
-  how it is communicated. Voiding a game after its round is published would allow the operator to
-  discard unfavourable results, so the policy must not depend on the result.
+Every game that players can enter is drawn, using its committed inputs, and is never re-drawn. The only
+exceptions are listed below. They are fixed in advance, can be checked by anyone, and never depend on the
+result or on the entries.
+
+### Cancelling and voiding
+
+What may stop a game depends on how far it has progressed. The later a game is stopped, the more it
+affects players, and once the round is published, the operator could know the result.
+
+| Game state | Allowed | Why |
+|---|---|---|
+| **Future** (entries not yet possible) | Cancelled for any reason. | Nobody has entered, and the result can't be known. |
+| **Open or closed** (entries possible, round not yet published) | Voided only if its inputs fail the checks at opening or closing (see [Lifecycle](#game-opens-and-closes)). | The result can't be known, but players have entered expecting a draw. |
+| **After the draw time** (round published, or due to be) | Voided only if the round can't be fetched and verified within 7 days, or the seed fails its check at draw time. | The operator could know the result, so only reasons outside the operator's control, or that anyone can check, are allowed. |
+
+A game is never cancelled or voided:
+
+- at the operator's discretion once entries are possible;
+- because of its entries (for example, because many players chose the same numbers and the potential
+  payout is high). This can't change anyone's chance of winning, but would serve the operator at players'
+  expense;
+- to draw it again.
+
+### When a game is voided
+
+- The game is marked as voided, with the time and the reason, which are published with the game.
+- No prizes are assigned, and the game is never drawn. Players are notified (and, where entries are paid
+  for, refunded).
+- **The seed is still revealed**, if it can be decrypted. If the round was published, anyone can then
+  calculate what the result would have been, and confirm that the game wasn't voided to discard it.
 
 ## Versioning
 
