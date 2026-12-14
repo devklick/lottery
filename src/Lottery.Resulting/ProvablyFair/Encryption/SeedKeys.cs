@@ -14,9 +14,9 @@ internal static class SeedKeys
     public const int MinimumKeySizeBits = 3072;
 
     /// <summary>
-    /// The length of a seed, in bytes.
+    /// The length of a seed, in bytes (defined by the draw).
     /// </summary>
-    public const int SeedLength = 32;
+    public const int SeedLength = ProvablyFairDraw.SeedLength;
 
     /// <summary>
     /// The padding used for both encryption and decryption. Both sides must use the same.

@@ -102,18 +102,21 @@ Pure code with no I/O, implementing the specification exactly.
 
 - [x] Version definitions: `DrawAlgorithms`, `DrawAlgorithmDefinition`, `RandomnessBeacon` and
   `DrandBeacon`, with quicknet's fixed parameters and round calculation (`Lottery.Resulting/ProvablyFair`).
-- [ ] `ProvablyFairDraw` (or similar) in `Lottery.Resulting/ProvablyFair`:
-  - `byte[] CreateSeed()`: `RandomNumberGenerator.GetBytes(32)`.
-  - `string Commit(Guid gameId, byte[] seed)`.
-  - `IReadOnlyList<int> Draw(Guid gameId, byte[] seed, byte[] beaconRandomness, IEnumerable<int> selectionNumbers, int count)`.
-  - Clear the plain seed after use where possible (`CryptographicOperations.ZeroMemory`).
-- [ ] Unit test project (e.g. `test/Lottery.Resulting.Test`, no containers):
-  - The specification's test vectors.
-  - Rejection sampling: a word at or above `limit` is discarded (expose the word stream or `uniform` internally for testing).
-  - Every number can be drawn, with roughly equal frequency, over many draws.
-  - No duplicates; result length is `count`; `count == n` works; `count > n` fails.
-  - `DrandBeacon.GetRoundAt` / `GetRoundTime` against the specification's examples.
-- [ ] Legacy draws (games without a `GameDraw`): fix `Rng.TakeRandom` (its upper bound excludes the last
+- [x] `ProvablyFairDraw` in `Lottery.Resulting/ProvablyFair`: static and pure (the randomness comes from its inputs).
+  - `Commit(Guid gameId, seed)`.
+  - `Draw(Guid gameId, seed, beaconRandomness, selectionNumbers, count)`, with the internal `WordStream` and
+    `Uniform` (visible to the test project, so the rejection can be tested). Clears the derived key after use.
+- [x] `ISeedGenerator` / `RandomSeedGenerator` (`ProvablyFair/Seeding`), registered in the API with
+  `AddSeedGenerator()`; an interface so tests can supply a known seed.
+- [x] Unit tests (`test/Lottery.Resulting.Test`, `ProvablyFairDrawTest`):
+  - The specification's test vectors (commitments and draws), and the word stream against the Python reference.
+  - Rejection sampling: words at or above `limit` are discarded; `uniform(1)` still uses a word.
+  - Every number is drawn with roughly equal frequency, in every draw position.
+  - No duplicates; result length is `count`; `count == n` works; `count > n`, a negative count, duplicate
+    numbers and wrong-length seeds or beacon values fail; the input order doesn't matter.
+- [x] `DrandBeacon.GetRoundAt` / `GetRoundTime` against the specification's examples, and quicknet's pinned
+  parameters against the specification (`DrandBeaconTest`).
+- [x] Legacy draws (games without a `GameDraw`): fix `Rng.TakeRandom` (its upper bound excludes the last
   item: use `Next(0, set.Count)`), and use `RandomNumberGenerator.GetInt32` instead of `Random.Shared`.
   Remove the TODO in `Rng.cs`.
 

@@ -71,6 +71,7 @@ public class Program
         builder.Services.AddScoped<ResultMapper>();
 
         builder.Services.AddSeedEncryptor(builder.Configuration);
+        builder.Services.AddSeedGenerator();
 
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
         {

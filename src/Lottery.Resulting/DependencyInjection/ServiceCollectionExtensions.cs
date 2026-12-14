@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 
 using Lottery.Resulting.Options;
 using Lottery.Resulting.ProvablyFair.Encryption;
+using Lottery.Resulting.ProvablyFair.Seeding;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,12 @@ namespace Lottery.Resulting.DependencyInjection;
 
 public static partial class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// Adds the <see cref="ISeedGenerator"/> that creates each game's secret seed.
+    /// </summary>
+    public static IServiceCollection AddSeedGenerator(this IServiceCollection services)
+        => services.AddSingleton<ISeedGenerator, RandomSeedGenerator>();
+
     /// <summary>
     /// Adds the <see cref="SeedEncryptor"/>, loading the public key from <see cref="SeedEncryptorOptions.PublicKeyPath"/>
     /// (bound from the <see cref="SeedEncryptorOptions.Name"/> configuration section).
