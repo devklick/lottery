@@ -18,7 +18,7 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214084459_AddGameDraw";
+    public override string LastMigrationId => "20261214094843_SplitGameDrawSecret";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -311,11 +311,6 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                     .HasColumnName("created_on_utc")
                     .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-                b.Property<byte[]>("EncryptedSeed")
-                    .IsRequired()
-                    .HasColumnType("bytea")
-                    .HasColumnName("encrypted_seed");
-
                 b.Property<Guid>("GameId")
                     .HasColumnType("uuid")
                     .HasColumnName("game_id");
@@ -351,6 +346,22 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("game_draw", "dbo");
+            });
+
+        modelBuilder.Entity("Lottery.DB.Entities.Dbo.GameDrawSecret", b =>
+            {
+                b.Property<Guid>("GameId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("game_id");
+
+                b.Property<byte[]>("EncryptedSeed")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("encrypted_seed");
+
+                b.HasKey("GameId");
+
+                b.ToTable("game_draw_secret", "dbo");
             });
 
         modelBuilder.Entity("Lottery.DB.Entities.Dbo.GamePrize", b =>
@@ -975,6 +986,18 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                 b.Navigation("Game");
             });
 
+        modelBuilder.Entity("Lottery.DB.Entities.Dbo.GameDrawSecret", b =>
+            {
+                b.HasOne("Lottery.DB.Entities.Dbo.GameDraw", "Draw")
+                    .WithOne("Secret")
+                    .HasForeignKey("Lottery.DB.Entities.Dbo.GameDrawSecret", "GameId")
+                    .HasPrincipalKey("Lottery.DB.Entities.Dbo.GameDraw", "GameId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Draw");
+            });
+
         modelBuilder.Entity("Lottery.DB.Entities.Dbo.GamePrize", b =>
             {
                 b.HasOne("Lottery.DB.Entities.Idt.AppUser", "CreatedBy")
@@ -1146,6 +1169,11 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                 b.Navigation("Results");
 
                 b.Navigation("Selections");
+            });
+
+        modelBuilder.Entity("Lottery.DB.Entities.Dbo.GameDraw", b =>
+            {
+                b.Navigation("Secret");
             });
 
         modelBuilder.Entity("Lottery.DB.Entities.Dbo.GamePrize", b =>

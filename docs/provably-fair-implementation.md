@@ -37,9 +37,14 @@ Problems in the current resulting process that would get in the way of everythin
 - [x] `DrawAlgorithmVersion` enum, stored as an integer (`Lottery.DB/Entities/Dbo/DrawAlgorithmVersion.cs`).
 - [x] `GameDraw` entity, one per game, and `Game.Draw` navigation (`Lottery.DB/Entities/Dbo/GameDraw.cs`).
 - [x] Migration `AddGameDraw`.
-- [ ] Confirm the API and resulting service database users can access `dbo.game_draw` (the API inserts and
-  updates it; the resulting service reads and updates it). The schema-wide grants in
-  `Lottery.DB.Bootstrap/Seeding/DatabaseUsers.cs` should cover this; check against a database created by the bootstrapper.
+- [x] `GameDrawSecret` entity holding the encrypted seed, in its own table so its permissions can be tighter
+  (`Lottery.DB/Entities/Dbo/GameDrawSecret.cs`), and `GameDraw.Secret` navigation (foreign key to `game_draw.game_id`). Migration `SplitGameDrawSecret`.
+- [x] Database permissions (`Lottery.DB.Bootstrap/Seeding/DatabaseUsers.cs`), checked against a database
+  created by the bootstrapper:
+  - Table grants are re-applied on every bootstrap run, so tables added by later migrations (such as
+    `game_draw`) are accessible on existing databases.
+  - `game_draw_secret`: the API can insert, update the seed, delete, and read `game_id` only (it can't read the
+    seed); the resulting service can read and delete only.
 
 ## Phase 3: Seed encryption
 
@@ -94,7 +99,9 @@ Pure code with no I/O, implementing the specification exactly.
 ## Phase 6: Game creation and editing (API)
 
 - [ ] `GameService.CreateGame`: create the seed, commitment, encrypted seed and round (from the draw time,
-  using `DrawAlgorithms.Current`), and add the `GameDraw` with the game.
+  using `DrawAlgorithms.Current`), and add the `GameDraw` and `GameDrawSecret` with the game.
+- [ ] The API must never load a `GameDrawSecret` (it can't read the seed, so the query fails): don't include
+  `GameDraw.Secret`, and change secrets only by inserting, or with `ExecuteUpdate` / `ExecuteDelete`.
 - [ ] `GameService.EditGame`: when the draw time changes (only possible while the game is in the future),
   recalculate the round. The seed and commitment don't change.
 - [ ] Repositories: include `Draw` where games are returned (`GameRepository.GetGame`, `SearchGames`).
@@ -108,7 +115,7 @@ Pure code with no I/O, implementing the specification exactly.
 
 ## Phase 7: Resulting
 
-- [ ] `GetGamesToResult` includes `Draw`.
+- [ ] `GetGamesToResult` includes `Draw` and `Draw.Secret`.
 - [ ] `ResultService.ResultGame`, with no manual numbers:
   - **No `GameDraw` (legacy):** draw with the fixed `Rng`, as now.
   - **With a `GameDraw`:**
@@ -118,7 +125,7 @@ Pure code with no I/O, implementing the specification exactly.
        never result the game.
     3. Draw with `ProvablyFairDraw.Draw`, using the game's enabled selection numbers and the top prize's match count.
     4. In one transaction: save the results, the revealed seed, beacon randomness and signature,
-       the entry prizes, and `ResultedAt`.
+       the entry prizes, and `ResultedAt`, and delete the `GameDrawSecret` (the seed is now public).
   - **Retry of a partially resulted game:** re-use the saved results (as now), and still save the reveal.
 - [ ] Manual numbers (only when `AllowManualResulting` is enabled): result mode `Manual`. Reveal the seed
   anyway; the results won't verify, which correctly shows they weren't drawn.

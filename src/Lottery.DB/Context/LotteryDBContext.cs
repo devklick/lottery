@@ -21,6 +21,7 @@ public class LotteryDBContext(DbContextOptions<LotteryDBContext> options)
     public DbSet<Game> Games { get; set; }
     public DbSet<GameSelection> GameSelections { get; set; }
     public DbSet<GameDraw> GameDraws { get; set; }
+    public DbSet<GameDrawSecret> GameDrawSecrets { get; set; }
     public DbSet<GameResult> GameResults { get; set; }
     public DbSet<GamePrize> GamePrizes { get; set; }
     public DbSet<Entry> Entries { get; set; }
@@ -32,6 +33,14 @@ public class LotteryDBContext(DbContextOptions<LotteryDBContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        // A draw's secret is keyed by the game id, which is unique on the draw but isn't its primary key,
+        // so the relationship can't be expressed with attributes.
+        builder.Entity<GameDraw>()
+            .HasOne(d => d.Secret)
+            .WithOne(s => s.Draw)
+            .HasForeignKey<GameDrawSecret>(s => s.GameId)
+            .HasPrincipalKey<GameDraw>(d => d.GameId);
 
         foreach (var entity in builder.Model.GetEntityTypes())
         {

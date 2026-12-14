@@ -11,7 +11,7 @@ namespace Lottery.DB.Entities.Dbo;
 // A game has at most one draw
 [Index(nameof(GameId), IsUnique = true)]
 /// <summary>
-/// The inputs to a game's provably fair draw: a secret seed that is committed to when the game
+/// The inputs to a game's provably fair draw: a secret seed (stored separately, in <see cref="GameDrawSecret"/>) that is committed to when the game
 /// is created, and a public randomness beacon output that does not exist until after entries close.
 ///
 /// The draw is derived from both, so neither the operator (who knows the seed) nor anyone else
@@ -48,15 +48,6 @@ public class GameDraw : EntityObject
     /// </summary>
     [Required, StringLength(64)]
     public required string Commitment { get; set; }
-
-    /// <summary>
-    /// The secret seed, encrypted at rest. Set when the game is created.
-    ///
-    /// Must never be exposed. Only the resulting service decrypts it, at draw time.
-    /// Once the draw has happened, the plain seed is available in <see cref="RevealedSeed"/>.
-    /// </summary>
-    [Required]
-    public required byte[] EncryptedSeed { get; set; }
 
     /// <summary>
     /// Identifies which output of the beacon (defined by <see cref="AlgorithmVersion"/>) the draw
@@ -106,5 +97,13 @@ public class GameDraw : EntityObject
     /// fetching the draw does not include it.
     /// </summary>
     public Game Game { get; set; } = default!;
+
+    /// <summary>
+    /// The encrypted seed for this draw (see <see cref="GameDrawSecret"/>).
+    ///
+    /// Only the resulting service can read it: the API must never include it in a query.
+    /// Null once the seed has been revealed and the secret deleted, or if not included in the query.
+    /// </summary>
+    public GameDrawSecret? Secret { get; set; }
     #endregion
 }
