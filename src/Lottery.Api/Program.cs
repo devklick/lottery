@@ -18,6 +18,7 @@ using Lottery.Common.Helpers;
 using Lottery.Api.Services.Email;
 using Lottery.Api.Mappings;
 using Lottery.Resulting.Options;
+using Lottery.Resulting.DependencyInjection;
 
 namespace Lottery.Api;
 
@@ -68,6 +69,8 @@ public class Program
         builder.Services.AddScoped<IEmailService, EmailService>();
 
         builder.Services.AddScoped<ResultMapper>();
+
+        builder.Services.AddSeedEncryptor(builder.Configuration);
 
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
         {

@@ -3,6 +3,7 @@ using Lottery.Api.Services.Email;
 using Lottery.DB.Context;
 using Lottery.DB.Extensions;
 using Lottery.Integration.Test.Abstractions;
+using Lottery.Test.Common;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -64,6 +65,8 @@ public class TestApplicationFactory(
                 ["LOTTERY_RESULTS_DB_PASSWORD"] = "mock-results-db-pass",
                 ["LOTTERY_SYSTEM_ADMIN_PASSWORD"] = "mock-system-admin-pass",
                 ["LOTTERY_GAME_ADMIN_PASSWORD"] = "mock-game-admin-pass",
+                // The API only ever has the public key
+                ["SeedEncryption:PublicKeyPath"] = TestSeedKeys.PublicKeyPath,
             }));
     }
 }

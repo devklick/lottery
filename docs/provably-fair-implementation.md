@@ -48,17 +48,43 @@ Problems in the current resulting process that would get in the way of everythin
 
 ## Phase 3: Seed encryption
 
-The API encrypts the seed when a game is created; only the resulting service decrypts it. Both need the same key.
+Public-key encryption: the API encrypts the seed with a **public key**, and only the resulting service holds the
+**private key** to decrypt it. A compromised API (even with database access) can't decrypt any seed, and
+nothing secret is stored in the database. ASP.NET Core Data Protection was ruled out: on Linux it stores its keys
+unencrypted, in the same database as the seeds.
 
-- [ ] Choose the approach:
-  - **ASP.NET Core Data Protection** with keys persisted to the database
-    (`Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`), the same `SetApplicationName` in both
-    services, and a dedicated purpose (e.g. `"Lottery.GameDraw.Seed.v1"`). Handles key rotation.
-  - **AES-GCM** with a 256-bit key from an environment variable (e.g. `LOTTERY_SEED_KEY`), added to
-    `docker-compose.yml` and `.env.example`. Simpler; key rotation is up to you.
-- [ ] `SeedProtector` service (`Protect(byte[] seed) → byte[]`, `Unprotect(byte[]) → byte[]`), registered in
-  the API and the resulting service.
-- [ ] Tests: a round trip succeeds; tampered ciphertext fails; a different key fails.
+- [x] Choose the approach: public-key encryption.
+- [x] Algorithm: **RSA-OAEP with SHA-256**, 3072-bit key or larger (`RSA.Encrypt` with
+  `RSAEncryptionPadding.OaepSHA256`; a 32-byte seed fits in one block). Ciphertext is 384 bytes for a 3072-bit key.
+- [x] Keys, as PEM files, mounted as Docker secrets (not environment variables, which `docker inspect` shows):
+  - `LOTTERY_SEED_PUBLIC_KEY_PATH` / `LOTTERY_SEED_PRIVATE_KEY_PATH` in `.env`: the host paths.
+  - The API gets only the public key (`SeedEncryption__PublicKeyPath`), the resulting service only the private key
+    (`SeedEncryption__PrivateKeyPath`), at `/run/secrets/...`.
+  - Generate with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out seed-private.pem` and
+    `openssl pkey -in seed-private.pem -pubout -out seed-public.pem`.
+- [x] `SeedEncryptorOptions` / `SeedDecryptorOptions`, validated at startup.
+- [x] `SeedEncryptor` (API) and `SeedDecryptor` (resulting service) in `Lottery.Resulting/ProvablyFair/Encryption`,
+  registered with `AddSeedEncryptor` / `AddSeedDecryptor`. The key is loaded and checked at startup (size; public
+  only for the encryptor, private for the decryptor), and its `KeyId` logged.
+- [x] Local development (outside Docker): user secrets, each service with only its own key:
+  `dotnet user-secrets set SeedEncryption:PublicKeyPath <path> --project src/Lottery.Api` and
+  `dotnet user-secrets set SeedEncryption:PrivateKeyPath <path> --project src/Lottery.ResultService`.
+- [ ] Key identifier, so keys can be rotated: `GameDrawSecret.KeyId`, the SHA-256 fingerprint of the public key
+  (lowercase hex) used for the seed. Migration. The API also needs `UPDATE` on `key_id` in `DatabaseUsers`
+  (alongside `encrypted_seed`).
+  - Rotation: the API switches to the new public key; the resulting service keeps the old private keys
+    (e.g. `LOTTERY_SEED_PRIVATE_KEYS`, several PEMs) until every game encrypted with them has been resulted.
+    Decrypting with an unknown `KeyId` is an error, not a fallback to another key.
+- [x] Unit tests (`test/Lottery.Resulting.Test`): a round trip succeeds; encryption is randomised; tampered
+  ciphertext, the wrong private key and an unknown `KeyId` fail; failures don't include the seed or ciphertext;
+  `KeyId` matches the `openssl` fingerprint; key checks; and the registration fails at startup for a missing,
+  invalid, wrong-type or too-small key.
+- [x] Integration tests: `TestSeedKeys` (`Lottery.Test.Common`) generates a key pair per test run; the test factory
+  gives the API the public key.
+
+The API can't check its own encryption (it has no private key), so a wrong public key is only found by the resulting
+service. The integrity check when a game opens (phase 7, voiding) catches this before entries close, and both
+services log the key id at startup, so a mismatch is easy to spot.
 
 ## Phase 4: Commitment and draw algorithm
 
@@ -163,7 +189,9 @@ Pure code with no I/O, implementing the specification exactly.
 ## Phase 9: Rollout checklist
 
 - [ ] Phase 0 fixes merged and deployed first.
-- [ ] Encryption keys are shared and persisted, and both services can decrypt.
+- [ ] The key pair is generated and stored securely (outside the repository); the API has only the public key,
+  and the resulting service only the private key. The fingerprints logged at startup match.
+- [ ] A backup of the private key exists: without it, unresulted games can't be drawn and are voided.
 - [ ] Unit tests, test vectors and browser verification all agree.
 - [ ] Integration tests cover create → draw → verify end to end.
 - [ ] The seed never appears in logs (check the `LoggerMessage` templates) or API responses.
