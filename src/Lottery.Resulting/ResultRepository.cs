@@ -12,8 +12,23 @@ public class ResultRepository(LotteryDBContext db, TimeProvider timeProvider) : 
     private readonly TimeProvider _timeProvider = timeProvider;
 
     public async Task<List<Game>> GetGamesToResult()
+        => await GamesToResult().ToListAsync();
+
+    public async Task<List<Guid>> GetGameIdsToResult()
+        => await GamesToResult().Select(g => g.Id).ToListAsync();
+
+    /// <summary>
+    /// Gets a single game, with everything needed to result it, if it is still waiting to be resulted.
+    /// </summary>
+    public async Task<Game?> GetGameToResult(Guid gameId)
+        => await GamesToResult().SingleOrDefaultAsync(g => g.Id == gameId);
+
+    /// <summary>
+    /// Games that are ready to be resulted, including everything needed to result them.
+    /// </summary>
+    private IQueryable<Game> GamesToResult()
     {
-        return await _db.Games
+        return _db.Games
             .Where(g => g.State == ItemState.Enabled)
             .Where(g => g.DrawTime <= _timeProvider.GetUtcNow())
             .Where(g => g.ResultedAt == null)
@@ -23,8 +38,7 @@ public class ResultRepository(LotteryDBContext db, TimeProvider timeProvider) : 
             // Results will exist if a previous attempt failed after drawing but before
             // allocating prizes. They're needed so the same results are re-used.
             .Include(g => g.Results.Where(r => r.State == ItemState.Enabled))
-            .AsSplitQuery()
-            .ToListAsync();
+            .AsSplitQuery();
     }
 
     public async Task AddGameResults(IEnumerable<GameResult> winningSelections)

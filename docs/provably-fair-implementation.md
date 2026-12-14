@@ -1,0 +1,154 @@
+# Provably fair draws: implementation plan
+
+The steps to implement [provably-fair.md](provably-fair.md), in order. The specification is the source of
+truth; where this plan and the specification disagree, the specification wins.
+
+Each phase can be merged on its own. Until phase 7, games are still drawn the existing (legacy) way, and
+games without a `GameDraw` continue to be drawn that way afterwards.
+
+Status: `[x]` done, `[ ]` to do.
+
+## Phase 0: Fix the existing resulting process
+
+Problems in the current resulting process that would get in the way of everything after it.
+
+- [x] `ResultRepository.GetGamesToResult` excludes games that have already been resulted (`ResultedAt == null`).
+- [x] Only enabled selections can be drawn (`GetGamesToResult` includes enabled selections only).
+- [x] Retrying a partially resulted game re-uses its saved results instead of drawing again
+  (`GetGamesToResult` includes results; `GetWinningSelections` matches on `SelectionId`).
+- [x] Game status is calculated from the app's `TimeProvider` (`Game.GetGameStatus(utcNow)`), not `DateTime.UtcNow`.
+- [x] Integration test infrastructure for `ResultService` (`ResultingTestBase`, `ResultingTestContext`, `GameBuilder`).
+- [x] `ResultWorker` doesn't stop when one game fails: log the failure and continue with the next game.
+  Each game is resulted in its own scope, so a failure can't affect other games.
+  This matters more from phase 7, where "round not yet available" is a normal outcome.
+- [x] `CreateGameRequestBody` and `EditGameRequestBody` validate `CloseTime <= DrawTime`.
+  The beacon round is derived from the draw time.
+- [x] Return an error when a partially resulted game's saved results don't match the number to draw,
+  instead of assigning prizes from them.
+
+## Phase 1: Specification
+
+- [x] [provably-fair.md](provably-fair.md): guarantees, encodings, version 1, lifecycle, verification,
+  reference implementation and test vectors.
+- [ ] Decide the voiding policy (see "Operator commitments" in the specification), and update the specification.
+
+## Phase 2: Data model
+
+- [x] `DrawAlgorithmVersion` enum, stored as an integer (`Lottery.DB/Entities/Dbo/DrawAlgorithmVersion.cs`).
+- [x] `GameDraw` entity, one per game, and `Game.Draw` navigation (`Lottery.DB/Entities/Dbo/GameDraw.cs`).
+- [x] Migration `AddGameDraw`.
+- [ ] Confirm the API and resulting service database users can access `dbo.game_draw` (the API inserts and
+  updates it; the resulting service reads and updates it). The schema-wide grants in
+  `Lottery.DB.Bootstrap/Seeding/DatabaseUsers.cs` should cover this; check against a database created by the bootstrapper.
+
+## Phase 3: Seed encryption
+
+The API encrypts the seed when a game is created; only the resulting service decrypts it. Both need the same key.
+
+- [ ] Choose the approach:
+  - **ASP.NET Core Data Protection** with keys persisted to the database
+    (`Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`), the same `SetApplicationName` in both
+    services, and a dedicated purpose (e.g. `"Lottery.GameDraw.Seed.v1"`). Handles key rotation.
+  - **AES-GCM** with a 256-bit key from an environment variable (e.g. `LOTTERY_SEED_KEY`), added to
+    `docker-compose.yml` and `.env.example`. Simpler; key rotation is up to you.
+- [ ] `SeedProtector` service (`Protect(byte[] seed) → byte[]`, `Unprotect(byte[]) → byte[]`), registered in
+  the API and the resulting service.
+- [ ] Tests: a round trip succeeds; tampered ciphertext fails; a different key fails.
+
+## Phase 4: Commitment and draw algorithm
+
+Pure code with no I/O, implementing the specification exactly.
+
+- [x] Version definitions: `DrawAlgorithms`, `DrawAlgorithmDefinition`, `RandomnessBeacon` and
+  `DrandBeacon`, with quicknet's fixed parameters and round calculation (`Lottery.Resulting/ProvablyFair`).
+- [ ] `ProvablyFairDraw` (or similar) in `Lottery.Resulting/ProvablyFair`:
+  - `byte[] CreateSeed()`: `RandomNumberGenerator.GetBytes(32)`.
+  - `string Commit(Guid gameId, byte[] seed)`.
+  - `IReadOnlyList<int> Draw(Guid gameId, byte[] seed, byte[] beaconRandomness, IEnumerable<int> selectionNumbers, int count)`.
+  - Clear the plain seed after use where possible (`CryptographicOperations.ZeroMemory`).
+- [ ] Unit test project (e.g. `test/Lottery.Resulting.Test`, no containers):
+  - The specification's test vectors.
+  - Rejection sampling: a word at or above `limit` is discarded (expose the word stream or `uniform` internally for testing).
+  - Every number can be drawn, with roughly equal frequency, over many draws.
+  - No duplicates; result length is `count`; `count == n` works; `count > n` fails.
+  - `DrandBeacon.GetRoundAt` / `GetRoundTime` against the specification's examples.
+- [ ] Legacy draws (games without a `GameDraw`): fix `Rng.TakeRandom` (its upper bound excludes the last
+  item: use `Next(0, set.Count)`), and use `RandomNumberGenerator.GetInt32` instead of `Random.Shared`.
+  Remove the TODO in `Rng.cs`.
+
+## Phase 5: Beacon client
+
+- [ ] `IBeaconClient` in `Lottery.Resulting/ProvablyFair`, with a drand implementation using a typed
+  `HttpClient` and the endpoints from the version's `DrandBeacon`:
+  - `GetRoundAsync(round)` returns the randomness and signature, or "not yet available" (a normal outcome, not an error).
+  - Fall back to the next endpoint when one fails.
+- [ ] Verify each round before use:
+  - `randomness == SHA-256(signature)`.
+  - **To start:** fetch the round from two endpoints and require them to match.
+  - **Later:** verify the BLS signature against the pinned public key with a BLS library, removing the
+    need to trust the endpoints.
+- [ ] Tests with a stubbed `HttpMessageHandler`: available, not yet available, endpoints disagree,
+  randomness doesn't match signature, endpoint failure with fallback. Use the specification's
+  round `1000000` as real data.
+
+## Phase 6: Game creation and editing (API)
+
+- [ ] `GameService.CreateGame`: create the seed, commitment, encrypted seed and round (from the draw time,
+  using `DrawAlgorithms.Current`), and add the `GameDraw` with the game.
+- [ ] `GameService.EditGame`: when the draw time changes (only possible while the game is in the future),
+  recalculate the round. The seed and commitment don't change.
+- [ ] Repositories: include `Draw` where games are returned (`GameRepository.GetGame`, `SearchGames`).
+- [ ] Responses: add a provably fair section to `GetGameResponse`, `SearchGamesResponseItem` and
+  `EditGameResponse` (in `GameMappings`):
+  - Always: algorithm version (as a number), commitment, round, and when the round is published.
+  - Once resulted: revealed seed, beacon randomness, beacon signature.
+  - Never: the encrypted seed. Add a test that asserts it doesn't appear in any response.
+- [ ] Integration tests: creating a game creates a draw with a commitment and the expected round;
+  editing the draw time updates the round but not the commitment.
+
+## Phase 7: Resulting
+
+- [ ] `GetGamesToResult` includes `Draw`.
+- [ ] `ResultService.ResultGame`, with no manual numbers:
+  - **No `GameDraw` (legacy):** draw with the fixed `Rng`, as now.
+  - **With a `GameDraw`:**
+    1. Fetch and verify the round (phase 5). If it isn't available yet, return a "not ready" result;
+       the worker skips the game and tries again on its next iteration.
+    2. Decrypt the seed and check it against the commitment. On a mismatch, stop and report an error;
+       never result the game.
+    3. Draw with `ProvablyFairDraw.Draw`, using the game's enabled selection numbers and the top prize's match count.
+    4. In one transaction: save the results, the revealed seed, beacon randomness and signature,
+       the entry prizes, and `ResultedAt`.
+  - **Retry of a partially resulted game:** re-use the saved results (as now), and still save the reveal.
+- [ ] Manual numbers (only when `AllowManualResulting` is enabled): result mode `Manual`. Reveal the seed
+  anyway; the results won't verify, which correctly shows they weren't drawn.
+- [ ] `ResultWorker`: treat "not ready" as normal; log real failures without stopping (phase 0).
+- [ ] Integration tests (with a stubbed beacon client and the fake time provider):
+  - Before the round is available, the game isn't resulted; after, it is.
+  - The results match the specification's algorithm for the stored inputs.
+  - The revealed seed matches the commitment.
+  - A commitment mismatch stops resulting.
+  - Legacy games are still resulted.
+
+## Phase 8: Verification for players
+
+- [ ] UI, open games: show the commitment, round, and when the round will be published
+  ("Result will be derived from drand quicknet round N").
+- [ ] UI, resulted games: show the revealed seed, beacon values and winning numbers, with a
+  **Verify this draw** action that re-runs the verification in the browser:
+  - Web Crypto for SHA-256 and HMAC-SHA256.
+  - Fetch the round directly from a drand endpoint.
+  - Check the commitment, randomness and winning numbers.
+  - Must reproduce the specification's test vectors (add tests).
+- [ ] Publish the specification where players can read it (e.g. a page in the UI linking to it).
+- [ ] Label legacy and manually resulted games as not verifiable.
+
+## Phase 9: Rollout checklist
+
+- [ ] Phase 0 fixes merged and deployed first.
+- [ ] Encryption keys are shared and persisted, and both services can decrypt.
+- [ ] Unit tests, test vectors and browser verification all agree.
+- [ ] Integration tests cover create → draw → verify end to end.
+- [ ] The seed never appears in logs (check the `LoggerMessage` templates) or API responses.
+- [ ] The voiding policy is decided and published in the specification.
+- [ ] `AllowManualResulting` is `false` in every non-local environment (the default in Docker).

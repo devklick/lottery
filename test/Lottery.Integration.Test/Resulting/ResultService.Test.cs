@@ -236,6 +236,48 @@ public class ResultServiceTest(ITestContextAccessor testContextAccessor, Integra
     }
 
     [Fact]
+    public async Task ResultGame_SavedResultDisabled_FailsWithoutAssigningPrizes()
+    {
+        // The saved results are loaded without the disabled one, leaving 4 of the 5 numbers.
+        var game = await BuildGameAsync(g => g
+            .Closed()
+            .WithEntry(TestUsers.AppUser1.Id, 1, 2, 3, 4, 5)
+            .WithResults([1, 2, 3, 4, 5])
+            .WithDisabledResults(5));
+
+        var result = await ResultSingleGameAsync([]);
+
+        await AssertIncompleteSavedResultsAsync(game.Id, result, usable: 4);
+    }
+
+    [Fact]
+    public async Task ResultGame_SavedResultSelectionDisabled_FailsWithoutAssigningPrizes()
+    {
+        // All 5 results are loaded, but only enabled selections are, so one result has no selection.
+        var game = await BuildGameAsync(g => g
+            .Closed()
+            .WithSelections(50, 5)
+            .WithEntry(TestUsers.AppUser1.Id, 1, 2, 3, 4, 6)
+            .WithResults([1, 2, 3, 4, 5]));
+
+        var result = await ResultSingleGameAsync([]);
+
+        await AssertIncompleteSavedResultsAsync(game.Id, result, usable: 4);
+    }
+
+    private async Task AssertIncompleteSavedResultsAsync(Guid gameId, Result<DB.Entities.Dbo.Game> result, int usable)
+    {
+        Assert.Equal(ResultStatus.ServerError, result.Status);
+        Assert.NotNull(result.Messages);
+        var message = Assert.Single(result.Messages);
+        Assert.Equal($"Game {gameId} has {usable} usable saved results but expected 5", message.Value);
+
+        var loaded = await LoadGameAsync(gameId);
+        Assert.Null(loaded.ResultedAt);
+        Assert.All(loaded.Entries, e => Assert.Null(e.Prize));
+    }
+
+    [Fact]
     public async Task Worker_ResultsEachGameOnlyOnce()
     {
         var game = await BuildGameAsync(g => g.Closed().WithEntry(TestUsers.AppUser1.Id, 1, 2, 3, 4, 5));

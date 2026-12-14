@@ -13,7 +13,7 @@ public class EditGameRequestBody : IValidatableObject
     [Required, CompareWithOther(ComparisonType.LessThan, nameof(CloseTime))]
     public required DateTime StartTime { get; set; }
 
-    [Required, CompareWithOther(ComparisonType.LessThanOrEqual, nameof(CloseTime))]
+    [Required, CompareWithOther(ComparisonType.LessThanOrEqual, nameof(DrawTime))]
     public required DateTime CloseTime { get; set; }
 
     [Required]

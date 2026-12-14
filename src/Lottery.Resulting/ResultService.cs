@@ -42,6 +42,21 @@ public partial class ResultService(
         return games;
     }
 
+    public async Task<List<Guid>> GetGameIdsToResult()
+    {
+        _logger.LogTrace(nameof(GetGameIdsToResult));
+        var gameIds = await _repository.GetGameIdsToResult();
+        LogGamesFound(gameIds.Count);
+        return gameIds;
+    }
+
+    /// <summary>
+    /// Gets a game, with everything needed to result it, if it is still waiting to be resulted.
+    /// Returns null if it has been resulted (or otherwise is no longer ready) since it was found.
+    /// </summary>
+    public async Task<Game?> GetGameToResult(Guid gameId)
+        => await _repository.GetGameToResult(gameId);
+
     public async Task<Result<Game>> ResultGame(Game game, IEnumerable<int> winningNumbers)
     {
         LogTraceResultGame(nameof(ResultGame), game.Id, winningNumbers);
@@ -89,7 +104,20 @@ public partial class ResultService(
 
         // Pick the winning game selections
         var resultMode = winningNumbers.Any() ? ResultMode.Manual : ResultMode.Automated;
-        var winningSelections = GetWinningSelections(game, winningNumbers, numbersToDraw);
+        var winningSelections = GetWinningSelections(game, winningNumbers, numbersToDraw).ToList();
+
+        // Saved results are written in a single save, so there should be exactly as many as there are
+        // numbers to draw. Fewer usable results means the data has been changed since (e.g. a result or
+        // its selection has been disabled), and prizes must not be assigned from an incomplete draw.
+        if (game.Results.Count != 0 && winningSelections.Count != numbersToDraw)
+        {
+            return new Result<Game>
+            {
+                Status = ResultStatus.ServerError,
+                Messages = [new() { Value = $"Game {game.Id} has {winningSelections.Count} usable saved results but expected {numbersToDraw}" }]
+            };
+        }
+
         var winningSelectionNumbers = winningSelections.Select(s => s.SelectionNumber);
         LogWinningNumbers(game.Id, winningSelectionNumbers);
 

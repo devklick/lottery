@@ -33,6 +33,7 @@ public class GameBuilder(TimeProvider timeProvider)
     private List<(int Position, int NumberMatchCount)> _prizes = [(1, 5), (2, 4), (3, 3), (4, 2), (5, 1)];
     private readonly List<(Guid UserId, int[] Numbers)> _entries = [];
     private (int[] Numbers, ResultMode Mode)? _results;
+    private HashSet<int> _disabledResults = [];
     private DateTime? _resultedAt;
 
     private DateTime _startTime;
@@ -101,6 +102,15 @@ public class GameBuilder(TimeProvider timeProvider)
     /// <see cref="GameEntity.ResultedAt"/>; combine with <see cref="Resulted"/> for that.
     /// On its own, this represents a game where resulting failed after the results were saved.
     /// </summary>
+    /// <summary>
+    /// Creates the results for the given numbers (added with <see cref="WithResults"/>) in the disabled state.
+    /// </summary>
+    public GameBuilder WithDisabledResults(params int[] selectionNumbers)
+    {
+        _disabledResults = [.. selectionNumbers];
+        return this;
+    }
+
     public GameBuilder WithResults(int[] selectionNumbers, ResultMode mode = ResultMode.Automated)
     {
         _results = (selectionNumbers, mode);
@@ -180,6 +190,7 @@ public class GameBuilder(TimeProvider timeProvider)
                 GameId = _id,
                 SelectionId = Selection(number).Id,
                 ResultMode = results.Mode,
+                State = _disabledResults.Contains(number) ? ItemState.Disabled : ItemState.Enabled,
                 CreatedById = TestUsers.ServiceUser.Id,
             })];
         }

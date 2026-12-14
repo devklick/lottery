@@ -88,21 +88,28 @@ public sealed class ResultingTestContext : IAsyncDisposable
     }
 
     /// <summary>
-    /// Runs a single iteration of the <c>ResultWorker</c> loop: find the games to result, then
-    /// result each one with no manual numbers.
+    /// Runs a single iteration of the <c>ResultWorker</c> loop, the same way the worker does: find the
+    /// ids of the games to result, then load and result each one, with no manual numbers, in its own scope.
     ///
-    /// Unlike the worker, failures are returned rather than thrown, so tests can assert on them.
+    /// Unlike the worker, results are returned rather than logged, so tests can assert on them.
+    /// Games that are no longer ready when loaded are skipped, as the worker does.
     /// </summary>
-    public Task<List<(Guid GameId, Result<GameEntity> Result)>> RunWorkerIterationAsync()
-        => WithResultService(async service =>
+    public async Task<List<(Guid GameId, Result<GameEntity> Result)>> RunWorkerIterationAsync()
+    {
+        var gameIds = await WithResultService(service => service.GetGameIdsToResult());
+
+        var results = new List<(Guid GameId, Result<GameEntity> Result)>();
+        foreach (var gameId in gameIds)
         {
-            var results = new List<(Guid GameId, Result<GameEntity> Result)>();
-            foreach (var game in await service.GetGamesToResult())
-            {
-                results.Add((game.Id, await service.ResultGame(game, [])));
-            }
-            return results;
-        });
+            var result = await WithResultService(async service =>
+                await service.GetGameToResult(gameId) is { } game
+                    ? await service.ResultGame(game, [])
+                    : null);
+
+            if (result is not null) results.Add((gameId, result));
+        }
+        return results;
+    }
 
     /// <summary>
     /// Disposes of the services and deletes all data from the test database.
