@@ -102,5 +102,6 @@ public class GameTimesValidationTest(ITestContextAccessor testContextAccessor, I
         Assert.NotNull(body);
         var error = Assert.Single(body.Errors);
         Assert.Equal("CloseTime", error.Key);
+        Assert.Equal("CloseTime must be less than or equal to DrawTime", Assert.Single(error.Value));
     }
 }

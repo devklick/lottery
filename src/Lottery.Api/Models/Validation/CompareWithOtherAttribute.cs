@@ -44,9 +44,20 @@ public class CompareWithOtherAttribute(ComparisonType comparison, string otherPr
         return Compare(valueA, _comparison, valueB)
             ? ValidationResult.Success
             : new ValidationResult(
-                $"{validationContext.MemberName} must be less than {_otherPropertyName}",
+                $"{validationContext.MemberName} must be {Describe(_comparison)} {_otherPropertyName}",
                 [validationContext.MemberName ?? ""]);
     }
+
+    private static string Describe(ComparisonType comparison) => comparison switch
+    {
+        ComparisonType.Equal => "equal to",
+        ComparisonType.NotEqual => "not equal to",
+        ComparisonType.LessThan => "less than",
+        ComparisonType.LessThanOrEqual => "less than or equal to",
+        ComparisonType.GreaterThan => "greater than",
+        ComparisonType.GreaterThanOrEqual => "greater than or equal to",
+        _ => throw new NotImplementedException($"ComparisonType {comparison} not implemented")
+    };
 
     private static bool Compare(IComparable a, ComparisonType comparison, IComparable? b) => comparison switch
     {
