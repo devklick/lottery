@@ -122,6 +122,22 @@ public static partial class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Adds the <see cref="ProvablyFairDrawer"/>, which needs the beacon clients and the <see cref="SeedDecryptor"/>
+    /// (see <see cref="AddBeaconClients"/> and <see cref="AddSeedDecryptor"/>), so only the resulting service can use it.
+    /// Scoped, as the beacon client is a typed <see cref="HttpClient"/>, which shouldn't be held by a singleton.
+    /// </summary>
+    public static IServiceCollection AddProvablyFairDrawer(this IServiceCollection services)
+        => services.AddScoped<ProvablyFairDrawer>();
+
+    /// <summary>
+    /// Adds the <see cref="AutomatedResultService"/> used by the result worker, and the <see cref="ProvablyFairDrawer"/>
+    /// it uses. Also needs <see cref="ResultService"/> and its repository, the seed decryptor
+    /// (<see cref="AddSeedDecryptor"/>) and the beacon clients (<see cref="AddBeaconClients"/>).
+    /// </summary>
+    public static IServiceCollection AddAutomatedResultService(this IServiceCollection services)
+        => services.AddProvablyFairDrawer().AddScoped<AutomatedResultService>();
+
     public static IServiceCollection AddGameDrawFactory(this IServiceCollection services) => services.AddSingleton<GameDrawFactory>();
 
     /// <summary>

@@ -159,7 +159,8 @@ draw time, the game is voided.
 4. In one transaction, store the results and the revealed seed, the beacon randomness and signature,
    assign prizes, and mark the game as resulted.
 
-**Published after the draw:** revealed seed, beacon randomness, beacon signature, and the winning numbers.
+**Published after the draw:** revealed seed, beacon randomness, beacon signature, and the winning numbers in
+draw order.
 
 ## Verification
 

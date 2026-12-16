@@ -1,6 +1,7 @@
 using Lottery.Common.Models;
 using Lottery.DB.Entities.Dbo;
 using Lottery.Resulting.Options;
+using Lottery.Resulting.ProvablyFair;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -49,6 +50,13 @@ public partial class ResultService(
     public async Task<Game?> GetGameToResult(Guid gameId)
         => await _repository.GetGameToResult(gameId);
 
+    /// <summary>
+    /// Results a game with manual numbers, or, given none, draws it with the legacy <see cref="Rng"/>.
+    ///
+    /// Games with a provably fair draw (<see cref="Game.Draw"/>) can't be drawn here: draw them with
+    /// <see cref="ProvablyFairDrawer"/>, and result them with <see cref="ResultGame(Game, DrawOutcome.Drawn)"/>.
+    /// They can still be resulted manually (when allowed), which never reveals their seed, as the API can't decrypt it.
+    /// </summary>
     public async Task<Result<Game>> ResultGame(Game game, IEnumerable<int> winningNumbers)
     {
         LogTraceResultGame(nameof(ResultGame), game.Id, winningNumbers);
@@ -62,19 +70,19 @@ public partial class ResultService(
             };
         }
 
-        var gameStatus = game.GetGameStatus(timeProvider.GetUtcNow());
-        if (gameStatus != GameStatus.Closed)
+        if (ValidateCanResult(game) is { } invalid) return invalid;
+
+        if (game.Draw is not null && !winningNumbers.Any())
         {
             return new Result<Game>
             {
                 Status = ResultStatus.BadRequest,
-                Messages = [new() { Value = $"Unable to result game {game.Id} while its in a {gameStatus} state" }]
+                Messages = [new() { Value = $"Game {game.Id} has a provably fair draw, so must be drawn with {nameof(ProvablyFairDrawer)}" }]
             };
         }
 
         // Determine how many numbers need to be picked
-        var numbersToDraw = game.Prizes.Find(p => p.Position == 1)?.NumberMatchCount
-            ?? throw new Exception($"Game {game.Id} does not have a prize for position 1");
+        var numbersToDraw = GetNumbersToDraw(game);
 
         // If winning numbers have been specified but are invalid, return error
         if (winningNumbers.Any() && winningNumbers.Count() != numbersToDraw)
@@ -110,16 +118,96 @@ public partial class ResultService(
             };
         }
 
-        var winningSelectionNumbers = winningSelections.Select(s => s.SelectionNumber);
-        LogWinningNumbers(game.Id, winningSelectionNumbers);
+        return await SaveResultAsync(game, winningSelections, resultMode, reveal: null);
+    }
 
+    /// <summary>
+    /// Results a game with a provably fair draw, using the numbers drawn by <see cref="ProvablyFairDrawer"/>.
+    /// Publishes the reveal (seed, beacon randomness and signature) and deletes the encrypted seed, in the same
+    /// transaction as the results and prizes.
+    /// </summary>
+    public async Task<Result<Game>> ResultGame(Game game, DrawOutcome.Drawn drawn)
+    {
+        ArgumentNullException.ThrowIfNull(drawn);
+        LogTraceResultGame(nameof(ResultGame), game.Id, drawn.WinningNumbers);
+
+        if (ValidateCanResult(game) is { } invalid) return invalid;
+
+        if (game.Draw is null)
+        {
+            return new Result<Game>
+            {
+                Status = ResultStatus.BadRequest,
+                Messages = [new() { Value = $"Game {game.Id} has no provably fair draw" }]
+            };
+        }
+
+        var selectionsByNumber = game.Selections.ToDictionary(s => s.SelectionNumber);
+        var missing = drawn.WinningNumbers.Where(n => !selectionsByNumber.ContainsKey(n)).ToList();
+        if (missing.Count != 0 || drawn.WinningNumbers.Count != GetNumbersToDraw(game))
+        {
+            return new Result<Game>
+            {
+                Status = ResultStatus.ServerError,
+                Messages = [new() { Value = $"Drawn numbers [{string.Join(", ", drawn.WinningNumbers)}] don't match game {game.Id}'s enabled selections and top prize" }]
+            };
+        }
+
+        var winningSelections = drawn.WinningNumbers.Select(n => selectionsByNumber[n]).ToList();
+
+        // A previous attempt can only have saved results if it predates resulting in a single transaction. The draw is
+        // deterministic, so they must be the same numbers; if not, something has changed, and it mustn't be resulted.
+        if (game.Results.Count != 0
+            && !game.Results.Select(r => r.SelectionId).Order().SequenceEqual(winningSelections.Select(s => s.Id).Order()))
+        {
+            return new Result<Game>
+            {
+                Status = ResultStatus.ServerError,
+                Messages = [new() { Value = $"Game {game.Id} has saved results that don't match its draw" }]
+            };
+        }
+
+        return await SaveResultAsync(game, winningSelections, ResultMode.Automated, drawn.Reveal);
+    }
+
+    /// <summary>
+    /// Checks the game is waiting to be resulted. Returns the error to return if not, otherwise null.
+    /// </summary>
+    private Result<Game>? ValidateCanResult(Game game)
+    {
+        var gameStatus = game.GetGameStatus(timeProvider.GetUtcNow());
+        return gameStatus == GameStatus.Closed
+            ? null
+            : new Result<Game>
+            {
+                Status = ResultStatus.BadRequest,
+                Messages = [new() { Value = $"Unable to result game {game.Id} while its in a {gameStatus} state" }]
+            };
+    }
+
+    private static int GetNumbersToDraw(Game game)
+        => game.Prizes.Find(p => p.Position == 1)?.NumberMatchCount
+            ?? throw new Exception($"Game {game.Id} does not have a prize for position 1");
+
+    /// <summary>
+    /// Saves the results, assigns the prizes, publishes the reveal (if any, deleting the encrypted seed), and marks
+    /// the game as resulted, all in one transaction: either the game is fully resulted, or nothing is saved.
+    /// </summary>
+    private async Task<Result<Game>> SaveResultAsync(
+        Game game, List<GameSelection> winningSelections, ResultMode resultMode, DrawReveal? reveal)
+    {
+        LogWinningNumbers(game.Id, winningSelections.Select(s => s.SelectionNumber));
+
+        await using var transaction = await _repository.BeginTransactionAsync();
 
         var serviceUserId = await _repository.GetServiceUserId();
 
-        // Store the winning numbers as game results
-        // Only do this if there are not yet any results. 
-        // This allows us to re-process anything where an error previously
-        // occurred between drawing the numbers but not assigning prizes to the winners.
+        // Store the winning numbers as game results, unless a previous attempt already did (before resulting was
+        // done in one transaction, a failure between drawing and assigning prizes left them behind).
+        // Only a provably fair draw has a meaningful order: winningSelections is then in draw order.
+        int? DrawPosition(Guid selectionId)
+            => reveal is null ? null : winningSelections.FindIndex(s => s.Id == selectionId) + 1;
+
         if (game.Results.Count == 0)
         {
             game.Results = [..winningSelections.Select(s => new GameResult
@@ -127,18 +215,38 @@ public partial class ResultService(
                 GameId = game.Id,
                 SelectionId = s.Id,
                 CreatedById = serviceUserId,
-                ResultMode = resultMode
+                ResultMode = resultMode,
+                DrawPosition = DrawPosition(s.Id),
             })];
 
-            // Save the results at this point
             await _repository.SaveChangesAsync();
+        }
+        else if (reveal is not null)
+        {
+            // Results saved by an earlier attempt (already checked to be the drawn numbers) may predate draw positions.
+            game.Results.ForEach(r => r.DrawPosition = DrawPosition(r.SelectionId));
         }
 
         await AssignPrizes(game.Id, winningSelections, serviceUserId);
 
+        if (reveal is not null)
+        {
+            var draw = game.Draw ?? throw new InvalidOperationException($"Game {game.Id} has a reveal but no draw");
+            draw.RevealedSeed = reveal.Seed;
+            draw.BeaconRandomness = reveal.BeaconRandomness;
+            draw.BeaconSignature = reveal.BeaconSignature;
+
+            // The seed is now public, so its encrypted copy is no longer needed.
+            if (draw.Secret is not null)
+            {
+                _repository.RemoveDrawSecret(draw.Secret);
+            }
+        }
+
         game.ResultedAt = timeProvider.GetUtcNow().UtcDateTime;
 
         await _repository.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return new Result<Game>
         {

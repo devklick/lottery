@@ -108,11 +108,13 @@ public static class GameMappings
             Position = p.Position,
             NumberMatchCount = p.NumberMatchCount,
         })],
-        Results = [.. game.Results.Select(r => new GetGameResponse.Result
+        // In draw order, for provably fair draws.
+        Results = [.. game.Results.OrderBy(r => r.DrawPosition).Select(r => new GetGameResponse.Result
         {
             Id = r.Id,
             SelectionId = r.SelectionId,
             SelectionNumber = GetSelectionNumber(r),
+            DrawPosition = r.DrawPosition,
         })],
         ProvablyFair = game.Draw?.ToProvablyFairDraw(),
     };

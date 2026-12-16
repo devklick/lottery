@@ -40,6 +40,9 @@ public class GetGameResponse
         public Guid Id { get; set; }
         public Guid SelectionId { get; set; }
         public int SelectionNumber { get; set; }
+
+        // The position (from 1) the number was drawn at by the provably fair draw. Null for legacy and manual results.
+        public int? DrawPosition { get; set; }
     }
 
     public class ProvablyFairDraw

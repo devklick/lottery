@@ -18,7 +18,7 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214202234_AddGameDrawSecretKeyId";
+    public override string LastMigrationId => "20261216165517_AddGameResultDrawPosition";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -446,6 +446,10 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                     .HasColumnName("created_on_utc")
                     .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                b.Property<int?>("DrawPosition")
+                    .HasColumnType("integer")
+                    .HasColumnName("draw_position");
+
                 b.Property<Guid>("GameId")
                     .HasColumnType("uuid")
                     .HasColumnName("game_id");
@@ -481,6 +485,9 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CreatedById");
 
                 b.HasIndex("SelectionId");
+
+                b.HasIndex("GameId", "DrawPosition")
+                    .IsUnique();
 
                 b.HasIndex("GameId", "SelectionId")
                     .IsUnique();

@@ -2,12 +2,61 @@ using Lottery.Common.Models;
 using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Entities.Ref;
 using Lottery.Integration.Test.Data;
+using Lottery.Resulting;
 
 namespace Lottery.Integration.Test.Resulting;
 
 [Collection("Integration")]
 public class ResultServiceTest(ITestContextAccessor testContextAccessor, IntegrationTestFixture fixture) : ResultingTestBase(testContextAccessor, fixture)
 {
+    [Fact]
+    public async Task GetGameToResult_LoadsDrawAndEncryptedSeed()
+    {
+        var built = await BuildGameAsync(game => game.Closed().WithDraw());
+
+        var game = await Context.WithResultService(service => service.GetGameToResult(built.Id));
+
+        var draw = Assert.IsType<GameDraw>(game?.Draw);
+        Assert.Equal(built.Draw!.Commitment, draw.Commitment);
+        Assert.Equal(built.Draw.BeaconRound, draw.BeaconRound);
+        var secret = Assert.IsType<GameDrawSecret>(draw.Secret);
+        Assert.Equal(built.Draw.Secret!.EncryptedSeed, secret.EncryptedSeed);
+        Assert.Equal(built.Draw.Secret.KeyId, secret.KeyId);
+    }
+
+    [Fact]
+    public async Task GetGameToResult_LegacyGame_HasNoDraw()
+    {
+        var built = await BuildGameAsync(game => game.Closed());
+
+        var game = await Context.WithResultService(service => service.GetGameToResult(built.Id));
+
+        Assert.NotNull(game);
+        Assert.Null(game.Draw);
+    }
+
+    [Fact]
+    public async Task GetGameToResult_SecretDeleted_LoadsDrawWithoutSecret()
+    {
+        var built = await BuildGameAsync(game => game.Closed().WithDraw(withSecret: false));
+
+        var game = await Context.WithResultService(service => service.GetGameToResult(built.Id));
+
+        Assert.NotNull(game?.Draw);
+        Assert.Null(game.Draw.Secret);
+    }
+
+    [Fact]
+    public async Task GetGameIdsToResult_IncludesGamesWithAndWithoutDraws()
+    {
+        var withDraw = await BuildGameAsync(game => game.Closed().WithDraw());
+        var legacy = await BuildGameAsync(game => game.Closed());
+
+        var gameIds = await Context.WithResultService(service => service.GetGameIdsToResult());
+
+        Assert.Equal(new[] { withDraw.Id, legacy.Id }.Order(), gameIds.Order());
+    }
+
     [Fact]
     public async Task GetGameIdsToResult_ExcludesDisabled()
     {
@@ -281,12 +330,12 @@ public class ResultServiceTest(ITestContextAccessor testContextAccessor, Integra
     {
         var game = await BuildGameAsync(g => g.Closed().WithEntry(TestUsers.AppUser1.Id, 1, 2, 3, 4, 5));
 
-        var first = await Context.RunWorkerIterationAsync();
-        var second = await Context.RunWorkerIterationAsync();
+        var first = await Context.RunWorkerIterationAsync(CancellationToken);
+        var second = await Context.RunWorkerIterationAsync(CancellationToken);
 
         var (gameId, result) = Assert.Single(first);
         Assert.Equal(game.Id, gameId);
-        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.IsType<AutomatedResult.Resulted>(result);
         Assert.Empty(second);
 
         var loaded = await LoadGameAsync(game.Id);

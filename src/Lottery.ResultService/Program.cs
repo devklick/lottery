@@ -26,6 +26,7 @@ class Program
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSeedDecryptor(builder.Configuration);
         builder.Services.AddBeaconClients();
+        builder.Services.AddAutomatedResultService();
         builder.Services.AddHostedService<ResultWorker>();
 
         var host = builder.Build();

@@ -4,6 +4,7 @@ using Lottery.DB.Entities.Ref;
 using Lottery.DB.Repository;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Lottery.Resulting;
 
@@ -35,8 +36,21 @@ public class ResultRepository(LotteryDBContext db, TimeProvider timeProvider) : 
             // Results will exist if a previous attempt failed after drawing but before
             // allocating prizes. They're needed so the same results are re-used.
             .Include(g => g.Results.Where(r => r.State == ItemState.Enabled))
+            // The draw's inputs, including the encrypted seed, which only the resulting service can read. Null for
+            // legacy games; the secret is null once the seed has been revealed.
+            .Include(g => g.Draw).ThenInclude(d => d!.Secret)
             .AsSplitQuery();
     }
+
+    /// <summary>
+    /// Starts a transaction on this repository's context. Commit it, or dispose it to roll back.
+    /// </summary>
+    public async Task<IDbContextTransaction> BeginTransactionAsync() => await _db.Database.BeginTransactionAsync();
+
+    /// <summary>
+    /// Deletes a draw's encrypted seed on the next save, once the seed has been revealed.
+    /// </summary>
+    public void RemoveDrawSecret(GameDrawSecret secret) => _db.GameDrawSecrets.Remove(secret);
 
     public async Task AddGameResults(IEnumerable<GameResult> winningSelections)
         => await _db.GameResults.AddRangeAsync(winningSelections);

@@ -86,6 +86,37 @@ public class GameDrawResponseTest(ITestContextAccessor testContextAccessor, Inte
     }
 
     [Fact]
+    public async Task GetGame_Results_AreInDrawOrder_WithPositions()
+    {
+        var game = await Do_AdminCreateGame();
+        int[] drawOrder = [41, 4, 29, 26, 17];
+        await using (var db = TestContext.Default.CreateDbContext())
+        {
+            var selections = await db.GameSelections
+                .Where(s => s.GameId == game.Id && drawOrder.Contains(s.SelectionNumber))
+                .ToDictionaryAsync(s => s.SelectionNumber, CancellationToken);
+            // Inserted out of draw order, so the response's order comes from the positions.
+            foreach (var number in drawOrder.Order())
+            {
+                db.GameResults.Add(new GameResult
+                {
+                    GameId = game.Id,
+                    SelectionId = selections[number].Id,
+                    ResultMode = ResultMode.Automated,
+                    DrawPosition = Array.IndexOf(drawOrder, number) + 1,
+                    CreatedById = selections[number].CreatedById,
+                });
+            }
+            await db.SaveChangesAsync(CancellationToken);
+        }
+
+        var results = (await GetGame(game.Id)).Results;
+
+        Assert.Equal(drawOrder, results.Select(r => r.SelectionNumber));
+        Assert.Equal([1, 2, 3, 4, 5], results.Select(r => r.DrawPosition));
+    }
+
+    [Fact]
     public async Task GetGame_LegacyGameWithoutDraw_HasNoProvablyFairSection()
     {
         var game = await Do_AdminCreateGame();

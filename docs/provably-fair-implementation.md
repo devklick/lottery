@@ -160,8 +160,20 @@ Pure code with no I/O, implementing the specification exactly.
 
 ## Phase 7: Resulting
 
-- [ ] `ResultRepository.GamesToResult` includes `Draw` and `Draw.Secret`.
-- [ ] `ResultService.ResultGame`, with no manual numbers:
+- [x] `ResultRepository.GamesToResult` includes `Draw` and `Draw.Secret`.
+- [x] `ProvablyFairDrawer` (no database access): checks the configuration, fetches and verifies the round,
+  decrypts the seed and checks it against the commitment, draws, and returns the numbers and the reveal, or why
+  it couldn't (`DrawOutcome`: not ready, beacon failed, integrity failed). Wipes the seed after use.
+- [x] `ResultService.ResultGame(game, DrawOutcome.Drawn)` saves a drawn game: results, prizes, the reveal and
+  `ResultedAt`, and deletes the `GameDrawSecret`, in one transaction (as does the existing
+  `ResultGame(game, numbers)`). Saved results are re-used only if they match the draw. `ResultGame(game, [])`
+  refuses games with a draw, so they're never drawn with the legacy `Rng`.
+- [x] `GameResult.DrawPosition` (1 to n) records the draw order of a provably fair draw (null for legacy and
+  manual results); `GetGameResponse` returns results in draw order, with their positions.
+- [x] `AutomatedResultService` (registered only in the result service): draws games with a `GameDraw` with
+  `ProvablyFairDrawer` and saves them with `ResultGame(game, drawn)`, and legacy games with the `Rng`. Returns an
+  `AutomatedResult`: resulted, no longer ready, not ready, failed (retryable), or integrity failed (never resulted).
+- [x] `ResultService.ResultGame`, with no manual numbers:
   - **No `GameDraw` (legacy):** draw with the fixed `Rng`, as now.
   - **With a `GameDraw`:**
     1. Fetch and verify the round (phase 5). If it isn't available yet, return a "not ready" result;
@@ -172,10 +184,11 @@ Pure code with no I/O, implementing the specification exactly.
     4. In one transaction: save the results, the revealed seed, beacon randomness and signature,
        the entry prizes, and `ResultedAt`, and delete the `GameDrawSecret` (the seed is now public).
   - **Retry of a partially resulted game:** re-use the saved results (as now), and still save the reveal.
-- [ ] Manual numbers (only when `AllowManualResulting` is enabled, through the API): result mode `Manual`.
+- [x] Manual numbers (only when `AllowManualResulting` is enabled, through the API): result mode `Manual`.
   The seed is never revealed, as the API can't decrypt it: the draw keeps its secret, and shows no reveal.
   The shared resulting core must therefore not require a reveal, or touch `GameDrawSecret`, for manual results.
-- [ ] `ResultWorker`: treat "not ready" as normal; log real failures without stopping (phase 0).
+- [x] `ResultWorker`: uses `AutomatedResultService`; treats "not ready" as normal (debug log), logs failures without
+  stopping, and integrity failures as critical (until voiding handles them, they're logged every iteration).
 - [ ] Voiding (see "Operator commitments" in the specification):
   - A voided state on the game (e.g. `VoidedAt` and `VoidReason`), with a `Voided` game status; voided
     games are never resulted, and get no prizes.
