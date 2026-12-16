@@ -1,3 +1,4 @@
+using Lottery.DB.Entities.Dbo;
 using Lottery.Resulting;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -7,7 +8,9 @@ using Microsoft.Extensions.Logging;
 namespace Lottery.ResultService;
 
 /// <summary>
-/// Periodically results every game that is ready to be resulted, with <see cref="AutomatedResultService"/>.
+/// Periodically, with <see cref="AutomatedResultService"/>: checks the draw inputs of every game that has opened or
+/// closed since its last check, then results every game that is ready to be resulted. Games that fail their checks,
+/// or whose beacon round can't be obtained in time, are voided.
 ///
 /// Failures are logged and never stop the worker: a game that fails is retried on the next iteration,
 /// and doesn't affect other games. A game whose beacon round isn't published yet is skipped until it is.
@@ -29,9 +32,18 @@ public partial class ResultWorker(IServiceScopeFactory scopeFactory, ILogger<Res
     [LoggerMessage(Level = LogLevel.Error, Message = "Resulting failed for game {gameId}, and will be retried: {reason}")]
     private partial void LogResultingFailed(Guid gameId, string reason);
 
-    // Critical: the game can never be resulted as committed, and needs voiding (see the specification's voiding policy).
-    [LoggerMessage(Level = LogLevel.Critical, Message = "Game {gameId} can't be drawn as committed, and won't be resulted: {reason}")]
-    private partial void LogIntegrityFailed(Guid gameId, string reason);
+    // Critical: voiding is rare, and means something has gone wrong that needs investigating.
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Game {gameId} voided ({reason}): {details}")]
+    private partial void LogVoided(Guid gameId, GameVoidReason reason, string details);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Game {gameId}'s draw inputs passed their check")]
+    private partial void LogInputsCheckPassed(Guid gameId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unable to find games to check")]
+    private partial void LogFindGamesToCheckFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Checking draw inputs failed for game {gameId}, and will be retried")]
+    private partial void LogInputsCheckException(Exception exception, Guid gameId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Resulting failed for game {gameId}")]
     private partial void LogResultingException(Exception exception, Guid gameId);
@@ -44,9 +56,52 @@ public partial class ResultWorker(IServiceScopeFactory scopeFactory, ILogger<Res
         // Run straight away, then once per interval
         do
         {
+            await CheckGamesAsync(stoppingToken);
             await ResultGamesAsync(stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    /// <summary>
+    /// Checks the draw inputs of every game that has opened or closed since its last check. Runs before resulting, so a
+    /// game that closes at its draw time is checked before it's drawn.
+    /// </summary>
+    private async Task CheckGamesAsync(CancellationToken stoppingToken)
+    {
+        List<Guid> gameIds;
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            gameIds = await scope.ServiceProvider.GetRequiredService<AutomatedResultService>().GetGameIdsToCheck();
+        }
+        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+        {
+            LogFindGamesToCheckFailed(ex);
+            return;
+        }
+
+        foreach (var gameId in gameIds)
+        {
+            stoppingToken.ThrowIfCancellationRequested();
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var service = scope.ServiceProvider.GetRequiredService<AutomatedResultService>();
+                switch (await service.CheckGameInputsAsync(gameId))
+                {
+                    case InputsCheckResult.Passed:
+                        LogInputsCheckPassed(gameId);
+                        break;
+                    case InputsCheckResult.Voided voided:
+                        LogVoided(gameId, GameVoidReason.InputsCheckFailed, voided.Details);
+                        break;
+                }
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                LogInputsCheckException(ex, gameId);
+            }
+        }
     }
 
     private async Task ResultGamesAsync(CancellationToken stoppingToken)
@@ -92,8 +147,8 @@ public partial class ResultWorker(IServiceScopeFactory scopeFactory, ILogger<Res
                 case AutomatedResult.Failed failed:
                     LogResultingFailed(gameId, failed.Reason);
                     break;
-                case AutomatedResult.IntegrityFailed failed:
-                    LogIntegrityFailed(gameId, failed.Reason);
+                case AutomatedResult.Voided voided:
+                    LogVoided(gameId, voided.Reason, voided.Details);
                     break;
                 case AutomatedResult.NoLongerReady:
                     break;

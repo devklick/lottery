@@ -22,14 +22,49 @@ public class ResultRepository(LotteryDBContext db, TimeProvider timeProvider) : 
         => await GamesToResult().SingleOrDefaultAsync(g => g.Id == gameId);
 
     /// <summary>
+    /// Gets the ids of games with a provably fair draw whose inputs are due to be checked.
+    /// </summary>
+    public async Task<List<Guid>> GetGameIdsToCheck()
+        => await GamesToCheck().Select(g => g.Id).ToListAsync();
+
+    /// <summary>
+    /// Gets a single game, with everything needed to check its draw's inputs, if a check is still due.
+    /// </summary>
+    public async Task<Game?> GetGameToCheck(Guid gameId)
+        => await WithDrawInputs(GamesToCheck()).SingleOrDefaultAsync(g => g.Id == gameId);
+
+    /// <summary>
     /// Games that are ready to be resulted, including everything needed to result them.
     /// </summary>
     private IQueryable<Game> GamesToResult()
-    {
-        return _db.Games
+        => WithDrawInputs(_db.Games
             .Where(g => g.State == ItemState.Enabled)
             .Where(g => g.DrawTime <= _timeProvider.GetUtcNow())
             .Where(g => g.ResultedAt == null)
+            // Voided games are never resulted.
+            .Where(g => g.VoidedAt == null));
+
+    /// <summary>
+    /// Games with a provably fair draw whose inputs are due to be checked: they've opened, or closed, since they were
+    /// last checked. Voided and resulted games are never checked.
+    /// </summary>
+    private IQueryable<Game> GamesToCheck()
+    {
+        var now = _timeProvider.GetUtcNow();
+        return _db.Games
+            .Where(g => g.State == ItemState.Enabled)
+            .Where(g => g.ResultedAt == null && g.VoidedAt == null)
+            .Where(g => g.Draw != null)
+            .Where(g => (g.StartTime <= now && g.Draw!.OpenCheckedAt == null)
+                || (g.CloseTime <= now && g.Draw!.CloseCheckedAt == null));
+    }
+
+    /// <summary>
+    /// Includes everything needed to draw a game, or check its draw's inputs.
+    /// </summary>
+    private static IQueryable<Game> WithDrawInputs(IQueryable<Game> games)
+    {
+        return games
             // Only enabled selections can be drawn
             .Include(g => g.Selections.Where(s => s.State == ItemState.Enabled))
             .Include(g => g.Prizes)

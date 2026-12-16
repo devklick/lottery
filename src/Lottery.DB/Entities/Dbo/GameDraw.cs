@@ -89,6 +89,18 @@ public class GameDraw : EntityObject
     [StringLength(512)]
     public string? BeaconSignature { get; set; }
 
+    /// <summary>
+    /// When the draw's inputs (the seed against the commitment, and the game's configuration) were checked after the
+    /// game opened. Null until then. A game that fails the check is voided.
+    /// </summary>
+    public DateTime? OpenCheckedAt { get; set; }
+
+    /// <summary>
+    /// When the draw's inputs were checked after the game closed. Null until then. A game that fails the check is
+    /// voided.
+    /// </summary>
+    public DateTime? CloseCheckedAt { get; set; }
+
     #region Navigation Properties
     /// <summary>
     /// The game that this draw belongs to.

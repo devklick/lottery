@@ -112,13 +112,31 @@ public sealed class ResultingTestContext : IAsyncDisposable
     }
 
     /// <summary>
-    /// Runs a single iteration of the <c>ResultWorker</c> loop, the same way the worker does: find the
-    /// ids of the games to result, then result each one with <see cref="AutomatedResultService"/>, in its own scope.
+    /// Runs a single iteration of the <c>ResultWorker</c> loop, the same way the worker does: check the draw inputs of
+    /// the games due a check, then find the ids of the games to result, and result each one with
+    /// <see cref="AutomatedResultService"/>, each in its own scope.
     ///
-    /// Unlike the worker, outcomes are returned rather than logged, so tests can assert on them.
-    /// Games that are no longer ready when loaded are left out, as the worker ignores them.
+    /// Unlike the worker, outcomes are returned rather than logged, so tests can assert on them. Games that are no
+    /// longer due a check, or ready, when loaded are left out, as the worker ignores them.
     /// </summary>
     public async Task<List<(Guid GameId, AutomatedResult Result)>> RunWorkerIterationAsync(CancellationToken cancellationToken = default)
+        => (await RunWorkerIterationWithChecksAsync(cancellationToken)).Results;
+
+    /// <inheritdoc cref="RunWorkerIterationAsync"/>
+    public async Task<(List<(Guid GameId, InputsCheckResult Result)> Checks, List<(Guid GameId, AutomatedResult Result)> Results)>
+        RunWorkerIterationWithChecksAsync(CancellationToken cancellationToken = default)
+    {
+        var checks = new List<(Guid GameId, InputsCheckResult Result)>();
+        foreach (var gameId in await WithAutomatedResultService(service => service.GetGameIdsToCheck()))
+        {
+            var check = await WithAutomatedResultService(service => service.CheckGameInputsAsync(gameId));
+            if (check is not InputsCheckResult.NoLongerDue) checks.Add((gameId, check));
+        }
+
+        return (checks, await ResultGamesAsync(cancellationToken));
+    }
+
+    private async Task<List<(Guid GameId, AutomatedResult Result)>> ResultGamesAsync(CancellationToken cancellationToken)
     {
         var gameIds = await WithAutomatedResultService(service => service.GetGameIdsToResult());
 

@@ -96,6 +96,8 @@ public static class GameMappings
         SelectionsRequiredForEntry = game.SelectionsRequiredForEntry,
         MaxEntriesPerPlayer = game.MaxEntriesPerPlayer,
         GameStatus = game.GetGameStatus(utcNow),
+        VoidedAt = game.VoidedAt,
+        VoidReason = game.VoidReason,
         State = game.State,
         Selections = [.. game.Selections.Select(s => new GetGameResponse.Selection
         {

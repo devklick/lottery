@@ -18,7 +18,7 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216165517_AddGameResultDrawPosition";
+    public override string LastMigrationId => "20261216170459_AddGameVoiding";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -260,6 +260,14 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                     .HasColumnName("updated_on_utc")
                     .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                b.Property<int?>("VoidReason")
+                    .HasColumnType("integer")
+                    .HasColumnName("void_reason");
+
+                b.Property<DateTime?>("VoidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voided_at");
+
                 b.HasKey("Id");
 
                 b.HasIndex("CreatedById");
@@ -295,6 +303,10 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(512)")
                     .HasColumnName("beacon_signature");
 
+                b.Property<DateTime?>("CloseCheckedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("close_checked_at");
+
                 b.Property<string>("Commitment")
                     .IsRequired()
                     .HasMaxLength(64)
@@ -314,6 +326,10 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("GameId")
                     .HasColumnType("uuid")
                     .HasColumnName("game_id");
+
+                b.Property<DateTime?>("OpenCheckedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("open_checked_at");
 
                 b.Property<string>("RevealedSeed")
                     .HasMaxLength(64)

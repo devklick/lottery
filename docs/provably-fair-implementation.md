@@ -189,16 +189,20 @@ Pure code with no I/O, implementing the specification exactly.
   The shared resulting core must therefore not require a reveal, or touch `GameDrawSecret`, for manual results.
 - [x] `ResultWorker`: uses `AutomatedResultService`; treats "not ready" as normal (debug log), logs failures without
   stopping, and integrity failures as critical (until voiding handles them, they're logged every iteration).
-- [ ] Voiding (see "Operator commitments" in the specification):
-  - A voided state on the game (e.g. `VoidedAt` and `VoidReason`), with a `Voided` game status; voided
-    games are never resulted, and get no prizes.
-  - Integrity checks when the game opens and when it closes: the seed decrypts and matches the
-    commitment, and the configuration can be drawn. A failure voids the game.
-  - Void the game if the round isn't available and verified within 7 days of the draw time, or the seed
-    fails its check at draw time.
-  - Reveal the seed when voiding, if it can be decrypted.
-  - Notify players.
-- [ ] Integration tests (with a stubbed beacon client and the fake time provider):
+- [x] Voiding (see "Operator commitments" in the specification):
+  - [x] `Game.VoidedAt` and `Game.VoidReason` (`GameVoidReason`, stored as an integer), with a `Voided` game
+    status; voided games are never resulted, entered, edited or checked, and get no prizes. Published by
+    `GetGame` (the reason by name) and searchable by status.
+  - [x] Integrity checks when the game opens and when it closes, run by the result worker before resulting
+    (`GameDraw.OpenCheckedAt` / `CloseCheckedAt` record them): the seed decrypts and matches the commitment,
+    and the configuration can be drawn. A failure voids the game (`InputsCheckFailed`).
+  - [x] Void the game if the round isn't available and verified within 7 days of the draw time
+    (`BeaconUnavailable`), or the inputs fail their check at draw time (`DrawCheckFailed`).
+  - [x] Reveal the seed when voiding, if it can be decrypted (and delete the encrypted copy).
+  - [ ] Notify players. There's no notification mechanism yet: for now, the game's status shows it's voided.
+- [x] Draw inputs and entries fixed: prizes can only change while the game is in the future (like its times and
+  selections), and entries can't be changed once the game closes.
+- [x] Integration tests (with a stubbed beacon client and the fake time provider):
   - Before the round is available, the game isn't resulted; after, it is.
   - The results match the specification's algorithm for the stored inputs.
   - The revealed seed matches the commitment.

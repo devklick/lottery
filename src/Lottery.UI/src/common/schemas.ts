@@ -94,6 +94,7 @@ export const GameStatuses = {
   Open: "open",
   Closed: "closed",
   Resulted: "resulted",
+  Voided: "voided",
 } as const;
 export const allGameStatuses = Object.keys(GameStatuses);
 export const gameStatusSchema = camelCaseEnum(GameStatuses);
@@ -104,6 +105,7 @@ export const allGameStatusesWithLabels: ValuesAndLabels<GameStatus> = {
   open: { value: "open", label: "Open" },
   future: { value: "future", label: "Future" },
   resulted: { value: "resulted", label: "Resulted" },
+  voided: { value: "voided", label: "Voided" },
 };
 //#endregion
 

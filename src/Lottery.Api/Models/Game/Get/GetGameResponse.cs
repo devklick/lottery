@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Entities.Ref;
 
@@ -10,6 +12,11 @@ public class GetGameResponse
     public required DateTime CloseTime { get; set; }
     public required DateTime DrawTime { get; set; }
     public required DateTime? ResultedAt { get; set; }
+
+    // When and why the game was voided, if it was (see "Operator commitments" in docs/provably-fair.md).
+    public DateTime? VoidedAt { get; set; }
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public GameVoidReason? VoidReason { get; set; }
     public required string Name { get; set; }
     public required int SelectionsRequiredForEntry { get; set; }
     public required int MaxEntriesPerPlayer { get; set; }

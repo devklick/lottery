@@ -53,6 +53,13 @@ public class EntryService(
                 $"Game {request.Body.GameId} is closed");
         }
 
+        if (game.VoidedAt.HasValue)
+        {
+            return Result<CreateEntryResponse>.Error(
+                ResultStatus.BadRequest,
+                $"Game {request.Body.GameId} has been voided");
+        }
+
         // Make sure the correct number of selections are present on the entry
         if (request.Body.Selections.Count != game.SelectionsRequiredForEntry)
         {
@@ -195,6 +202,17 @@ public class EntryService(
             {
                 Status = ResultStatus.NotFound,
                 Messages = [new() { Value = "Unable to find the players entry" }]
+            };
+        }
+
+        // Entries can only change while the game accepts entries. Once it closes, its beacon round may be published, and
+        // with it the result: a change then could pick the winning numbers.
+        if (entry.Game.CloseTime <= timeProvider.GetUtcNow() || entry.Game.VoidedAt.HasValue)
+        {
+            return new Result<EditEntryResponse>
+            {
+                Status = ResultStatus.BadRequest,
+                Messages = [new() { Value = $"Game {entry.Game.Id} is {(entry.Game.VoidedAt.HasValue ? "voided" : "closed")}" }]
             };
         }
 

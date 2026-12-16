@@ -183,15 +183,33 @@ public class GameService(
             Messages = [new() { Value = "Game not found" }]
         };
 
+        var currentStatus = current.GetGameStatus(timeProvider.GetUtcNow());
+        if (currentStatus == GameStatus.Voided)
+        {
+            return new Result<EditGameResponse>
+            {
+                Status = ResultStatus.BadRequest,
+                Messages = [new() { Value = "A voided game cannot be edited" }]
+            };
+        }
+
+        // The prizes decide how many numbers are drawn (the top prize's match count), so are an input to the draw: once
+        // players can enter, they're fixed, like the selections.
+        var currentPrizes = current.Prizes
+            .Where(p => p.State == ItemState.Enabled)
+            .Select(p => (p.Position, p.NumberMatchCount))
+            .Order();
+        var requestedPrizes = request.Body.Prizes.Select(p => (p.Position, p.NumberMatchCount)).Order();
+
         // The following changes can only be applied when the game is in a future state
         var requireFutureGame = request.Body.Name != current.Name
             || request.Body.CloseTime != current.CloseTime
             || request.Body.DrawTime != current.DrawTime
             || request.Body.MaxSelections != current.Selections.Count
             || request.Body.SelectionsRequiredForEntry != current.SelectionsRequiredForEntry
-            || request.Body.StartTime != current.StartTime;
+            || request.Body.StartTime != current.StartTime
+            || !currentPrizes.SequenceEqual(requestedPrizes);
 
-        var currentStatus = current.GetGameStatus(timeProvider.GetUtcNow());
         if (requireFutureGame && currentStatus != GameStatus.Future)
         {
             return new Result<EditGameResponse>
@@ -304,7 +322,9 @@ public class GameService(
         var game = await gameRepository.GetGame(request.Route.GameId,
             prizesFilter: new() { Include = true, State = ItemState.Enabled },
             selectionsFilter: new() { Include = true, State = ItemState.Enabled },
-            resultsFilter: new() { Include = true, State = ItemState.Enabled }
+            resultsFilter: new() { Include = true, State = ItemState.Enabled },
+            // Needed so ResultService can refuse to draw a provably fair game with the legacy RNG.
+            drawFilter: new() { Include = true }
         );
         if (game == null)
         {

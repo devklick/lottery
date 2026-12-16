@@ -129,8 +129,12 @@ Inputs: `gameId`, `seed` (32 bytes), `beaconRandomness` (32 bytes), the selectio
 ### Game edited
 
 While a game is in the future state its draw time may change. The round is then recalculated from the
-new draw time. The seed and commitment do not change. No changes are possible once the game has opened,
-so the round is fixed before any entries are made.
+new draw time. The seed and commitment do not change. Once the game has opened, none of the draw's inputs
+can change: its times (and so its round), its selection numbers, and its prizes (the top prize's match count
+is how many numbers are drawn). The round is therefore fixed before any entries are made.
+
+Entries can be made and changed only while the game is open: never after it closes, as its round may then be
+published.
 
 ### Game opens and closes
 

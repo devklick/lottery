@@ -30,6 +30,8 @@ function getStatusColor(status: GameStatus): MantineColor {
       return "green";
     case "resulted":
       return "grey";
+    case "voided":
+      return "red";
   }
 }
 
@@ -40,6 +42,8 @@ const statusDescription: Record<GameStatus, string> = {
     "The game is scheduled to start in the future and cannot be entered until that time",
   open: "The game is currently accepting entries",
   resulted: "The game has finished and the results have been drawn",
+  voided:
+    "The game was voided: it will not be drawn, and no prizes will be awarded",
 };
 
 function GameStatusBadge({

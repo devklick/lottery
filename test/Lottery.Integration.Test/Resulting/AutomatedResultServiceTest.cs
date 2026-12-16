@@ -84,35 +84,6 @@ public class AutomatedResultServiceTest(ITestContextAccessor testContextAccessor
     }
 
     [Fact]
-    public async Task ResultGame_CommitmentMismatch_IntegrityFailed_NeverResulted()
-    {
-        var game = await BuildGameAsync(g => g.Closed().WithDraw());
-        await using (var db = Context.CreateDbContext())
-        {
-            await db.GameDraws.Where(d => d.GameId == game.Id)
-                .ExecuteUpdateAsync(u => u.SetProperty(d => d.Commitment, new string('0', 64)), CancellationToken);
-        }
-
-        var result = await ResultGameAsync(game.Id);
-
-        var failed = Assert.IsType<AutomatedResult.IntegrityFailed>(result);
-        Assert.Contains("doesn't match its commitment", failed.Reason);
-        await AssertNotResultedAsync(game.Id);
-    }
-
-    [Fact]
-    public async Task ResultGame_MissingSecret_IntegrityFailed_NeverResulted()
-    {
-        var game = await BuildGameAsync(g => g.Closed().WithDraw(withSecret: false));
-
-        var result = await ResultGameAsync(game.Id);
-
-        Assert.IsType<AutomatedResult.IntegrityFailed>(result);
-        Assert.Null((await LoadGameAsync(game.Id)).ResultedAt);
-        Assert.Empty(Context.Beacon.RequestedRounds);
-    }
-
-    [Fact]
     public async Task ResultGame_LegacyGame_ResultedWithoutTheBeacon()
     {
         var game = await BuildGameAsync(g => g.Closed().WithEntry(TestUsers.AppUser1.Id, 1, 2, 3, 4, 5));

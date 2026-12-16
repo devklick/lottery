@@ -16,16 +16,19 @@ public static class GameRepositoryExtensions
     // For each game status, we'll hold an expression that checks 
     // if a game falls into this status based on various criteria
     private static Expression<Func<GameEntity, bool>> FutureFilter(DateTimeOffset utcNow) =>
-        game => game.StartTime > utcNow && !game.ResultedAt.HasValue;
+        game => game.StartTime > utcNow && !game.ResultedAt.HasValue && !game.VoidedAt.HasValue;
 
     private static Expression<Func<GameEntity, bool>> ClosedFilter(DateTimeOffset utcNow) =>
-        game => game.CloseTime <= utcNow && !game.ResultedAt.HasValue;
+        game => game.CloseTime <= utcNow && !game.ResultedAt.HasValue && !game.VoidedAt.HasValue;
 
     private static Expression<Func<GameEntity, bool>> OpenFilter(DateTimeOffset utcNow) =>
-        game => game.StartTime <= utcNow && game.DrawTime >= utcNow && !game.ResultedAt.HasValue;
+        game => game.StartTime <= utcNow && game.DrawTime >= utcNow && !game.ResultedAt.HasValue && !game.VoidedAt.HasValue;
 
     private static readonly Expression<Func<GameEntity, bool>> ResultedFilter = game =>
         game.ResultedAt.HasValue;
+
+    private static readonly Expression<Func<GameEntity, bool>> VoidedFilter = game =>
+        game.VoidedAt.HasValue;
 
     public static IQueryable<GameEntity> FilterByGameStatuses(
         this IQueryable<GameEntity> query,
@@ -42,6 +45,7 @@ public static class GameRepositoryExtensions
                 GameStatus.Open => OpenFilter(utcNow),
                 GameStatus.Closed => ClosedFilter(utcNow),
                 GameStatus.Resulted => ResultedFilter,
+                GameStatus.Voided => VoidedFilter,
                 _ => throw new ArgumentOutOfRangeException(nameof(statuses), $"Status {status} invalid")
             };
 

@@ -171,6 +171,73 @@ public partial class ResultService(
     }
 
     /// <summary>
+    /// Gets the ids of games with a provably fair draw whose inputs are due to be checked (they've opened or closed
+    /// since they were last checked).
+    /// </summary>
+    public async Task<List<Guid>> GetGameIdsToCheck() => await _repository.GetGameIdsToCheck();
+
+    /// <summary>
+    /// Gets a game, with everything needed to check its draw's inputs, if a check is still due.
+    /// </summary>
+    public async Task<Game?> GetGameToCheck(Guid gameId) => await _repository.GetGameToCheck(gameId);
+
+    /// <summary>
+    /// Records that a game's draw inputs passed their check: as the opening check, the closing check, or both
+    /// (if both were due), depending on the current time.
+    /// </summary>
+    public async Task MarkInputsChecked(Game game)
+    {
+        var draw = game.Draw ?? throw new ArgumentException($"Game {game.Id} has no provably fair draw", nameof(game));
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        if (game.StartTime <= now) draw.OpenCheckedAt ??= now;
+        if (game.CloseTime <= now) draw.CloseCheckedAt ??= now;
+
+        await _repository.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Voids a game: it's never resulted, and gets no prizes. If given, the seed is revealed (and its encrypted copy
+    /// deleted), so that anyone can check the game wasn't voided to discard its result.
+    ///
+    /// Only for the reasons in <see cref="GameVoidReason"/>, as decided by <see cref="AutomatedResultService"/>.
+    /// </summary>
+    /// <param name="game">The game, with its draw and secret loaded.</param>
+    /// <param name="reason">Why it's voided.</param>
+    /// <param name="revealedSeed">The seed as lowercase hex, or null if it can't be decrypted.</param>
+    public async Task<Result<Game>> VoidGame(Game game, GameVoidReason reason, string? revealedSeed)
+    {
+        if (game.ResultedAt is not null || game.VoidedAt is not null)
+        {
+            return new Result<Game>
+            {
+                Status = ResultStatus.BadRequest,
+                Messages = [new() { Value = $"Game {game.Id} has already been {(game.ResultedAt is not null ? "resulted" : "voided")}" }]
+            };
+        }
+
+        game.VoidedAt = timeProvider.GetUtcNow().UtcDateTime;
+        game.VoidReason = reason;
+
+        if (revealedSeed is not null && game.Draw is { } draw)
+        {
+            draw.RevealedSeed = revealedSeed;
+            if (draw.Secret is not null)
+            {
+                _repository.RemoveDrawSecret(draw.Secret);
+            }
+        }
+
+        await _repository.SaveChangesAsync();
+
+        return new Result<Game>
+        {
+            Status = ResultStatus.Ok,
+            Value = game
+        };
+    }
+
+    /// <summary>
     /// Checks the game is waiting to be resulted. Returns the error to return if not, otherwise null.
     /// </summary>
     private Result<Game>? ValidateCanResult(Game game)

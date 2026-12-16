@@ -37,21 +37,9 @@ public sealed class ProvablyFairDrawer(IBeaconClient<DrandBeacon> drandClient, S
 
         // Checked before anything else, so a game that can never be drawn is reported straight away, rather than
         // only once its round is available.
-        var topPrize = game.Prizes.FirstOrDefault(p => p.Position == 1 && p.State == ItemState.Enabled);
-        if (topPrize is null)
+        if (CheckConfiguration(game, out var selectionNumbers, out var count) is { } invalidConfiguration)
         {
-            return new DrawOutcome.IntegrityFailed($"Game {game.Id} has no top prize");
-        }
-
-        var count = topPrize.NumberMatchCount;
-        var selectionNumbers = game.Selections
-            .Where(s => s.State == ItemState.Enabled)
-            .Select(s => s.SelectionNumber)
-            .ToList();
-        if (count < 1 || selectionNumbers.Count < count)
-        {
-            return new DrawOutcome.IntegrityFailed(
-                $"Game {game.Id} can't be drawn: {selectionNumbers.Count} enabled selections, but {count} numbers to draw");
+            return invalidConfiguration;
         }
 
         // The round first: it's usually the reason a game can't be drawn yet (it's checked every iteration until the
@@ -74,21 +62,11 @@ public sealed class ProvablyFairDrawer(IBeaconClient<DrandBeacon> drandClient, S
         byte[] seed = [];
         try
         {
-            try
-            {
-                seed = decryptor.Decrypt(secret.EncryptedSeed, secret.KeyId);
-            }
-            catch (CryptographicException)
-            {
-                // The exception's message isn't included: it's ours, and safe, but there's no need to rely on that.
-                return new DrawOutcome.IntegrityFailed($"Game {game.Id}'s seed can't be decrypted with key {secret.KeyId}");
-            }
-
             // Before drawing: a seed that doesn't match the commitment must never be used, not even to draw numbers
             // that are then thrown away.
-            if (ProvablyFairDraw.Commit(game.Id, seed) != draw.Commitment)
+            if (DecryptAndCheckSeed(game, draw, secret, out seed) is { } invalidSeed)
             {
-                return new DrawOutcome.IntegrityFailed($"Game {game.Id}'s seed doesn't match its commitment");
+                return invalidSeed;
             }
 
             var winningNumbers = ProvablyFairDraw.Draw(game.Id, seed, round.Randomness, selectionNumbers, count);
@@ -103,6 +81,114 @@ public sealed class ProvablyFairDrawer(IBeaconClient<DrandBeacon> drandClient, S
             // The hex copy in the reveal can't be wiped, but it's about to be published.
             CryptographicOperations.ZeroMemory(seed);
         }
+    }
+
+    /// <summary>
+    /// Checks a game's draw inputs without drawing it, as when the game opens and closes: it has its encrypted seed,
+    /// which decrypts and matches the commitment, and its configuration can be drawn.
+    /// </summary>
+    /// <param name="game">The game, loaded as for <see cref="DrawAsync"/>.</param>
+    /// <returns>Why the check failed, or null if it passed.</returns>
+    /// <exception cref="ArgumentException">The game has no draw.</exception>
+    public DrawOutcome.IntegrityFailed? CheckInputs(Game game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        var draw = game.Draw ?? throw new ArgumentException($"Game {game.Id} has no provably fair draw", nameof(game));
+
+        if (draw.Secret is not { } secret)
+        {
+            return new DrawOutcome.IntegrityFailed($"Game {game.Id} has no encrypted seed");
+        }
+
+        if (CheckConfiguration(game, out _, out _) is { } invalidConfiguration)
+        {
+            return invalidConfiguration;
+        }
+
+        byte[] seed = [];
+        try
+        {
+            return DecryptAndCheckSeed(game, draw, secret, out seed);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(seed);
+        }
+    }
+
+    /// <summary>
+    /// Decrypts a game's seed to reveal it when the game is voided, whether or not it matches the commitment (if it
+    /// doesn't, revealing it shows that). Returns null if the game has no encrypted seed, or it can't be decrypted.
+    /// </summary>
+    /// <returns>The seed as lowercase hex, to store as <c>GameDraw.RevealedSeed</c>, or null.</returns>
+    public string? TryDecryptSeedToReveal(Game game)
+    {
+        if (game.Draw?.Secret is not { } secret) return null;
+
+        byte[] seed = [];
+        try
+        {
+            seed = decryptor.Decrypt(secret.EncryptedSeed, secret.KeyId);
+            return Convert.ToHexStringLower(seed);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(seed);
+        }
+    }
+
+    /// <summary>
+    /// Checks the game can be drawn: it has a top prize, and at least as many enabled selections as the top prize's
+    /// match count. Returns why not, or null if it can.
+    /// </summary>
+    private static DrawOutcome.IntegrityFailed? CheckConfiguration(Game game, out List<int> selectionNumbers, out int count)
+    {
+        selectionNumbers = game.Selections
+            .Where(s => s.State == ItemState.Enabled)
+            .Select(s => s.SelectionNumber)
+            .ToList();
+        count = 0;
+
+        var topPrize = game.Prizes.FirstOrDefault(p => p.Position == 1 && p.State == ItemState.Enabled);
+        if (topPrize is null)
+        {
+            return new DrawOutcome.IntegrityFailed($"Game {game.Id} has no top prize");
+        }
+
+        count = topPrize.NumberMatchCount;
+        if (count < 1 || selectionNumbers.Count < count)
+        {
+            return new DrawOutcome.IntegrityFailed(
+                $"Game {game.Id} can't be drawn: {selectionNumbers.Count} enabled selections, but {count} numbers to draw");
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Decrypts the seed and checks it against the commitment. Returns why it failed, or null if it passed. The caller
+    /// must wipe <paramref name="seed"/>, which is empty unless decryption succeeded.
+    /// </summary>
+    private DrawOutcome.IntegrityFailed? DecryptAndCheckSeed(Game game, GameDraw draw, GameDrawSecret secret, out byte[] seed)
+    {
+        seed = [];
+        try
+        {
+            seed = decryptor.Decrypt(secret.EncryptedSeed, secret.KeyId);
+        }
+        catch (CryptographicException)
+        {
+            // The exception's message isn't included: it's ours, and safe, but there's no need to rely on that.
+            return new DrawOutcome.IntegrityFailed($"Game {game.Id}'s seed can't be decrypted with key {secret.KeyId}");
+        }
+
+        return ProvablyFairDraw.Commit(game.Id, seed) == draw.Commitment
+            ? null
+            : new DrawOutcome.IntegrityFailed($"Game {game.Id}'s seed doesn't match its commitment");
     }
 
     private Task<BeaconResult> GetRoundAsync(RandomnessBeacon beacon, string round, CancellationToken cancellationToken)
