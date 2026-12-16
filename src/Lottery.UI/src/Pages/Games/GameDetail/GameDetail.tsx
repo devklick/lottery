@@ -1,5 +1,6 @@
 import {
   Container,
+  Divider,
   Grid,
   Group,
   Paper,
@@ -18,6 +19,8 @@ import gameService from "../gameService";
 import CreateEntry from "./CreateEntry";
 import { GetGameResponse } from "./game.schema";
 import GamePrizes from "./GamePrizes";
+import GameResults from "./GameResults";
+import ProvablyFair from "./ProvablyFair";
 import YourEntries from "./YourEntries";
 import GameStatusBadge from "../../../components/GameStatusBadge";
 import ManageGameButton from "../../../components/ManageGameButton/ManageGameButton";
@@ -167,7 +170,17 @@ function GameDetail({}: GameDetailProps) {
               </Skeleton>
             </Grid.Col>
           </Grid>
+          <Divider my="md" />
+          <Skeleton visible={loading}>
+            {query.data ? (
+              <ProvablyFair game={query.data} />
+            ) : (
+              <Text>Provably fair</Text>
+            )}
+          </Skeleton>
         </Paper>
+
+        <GameResults game={query.data} loading={loading} />
 
         <GamePrizes
           loading={loading}

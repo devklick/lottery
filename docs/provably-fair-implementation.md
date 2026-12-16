@@ -212,16 +212,17 @@ Pure code with no I/O, implementing the specification exactly.
 
 ## Phase 8: Verification for players
 
-- [ ] UI, open games: show the commitment, round, and when the round will be published
+- [x] UI, open games: show the commitment, round, and when the round will be published
   ("Result will be derived from drand quicknet round N").
-- [ ] UI, resulted games: show the revealed seed, beacon values and winning numbers, with a
+- [x] UI, resulted games: show the revealed seed, beacon values and winning numbers, with a
   **Verify this draw** action that re-runs the verification in the browser:
   - Web Crypto for SHA-256 and HMAC-SHA256.
   - Fetch the round directly from a drand endpoint.
   - Check the commitment, randomness and winning numbers.
   - Must reproduce the specification's test vectors (add tests).
 - [ ] Publish the specification where players can read it (e.g. a page in the UI linking to it).
-- [ ] Label legacy and manually resulted games as not verifiable.
+  The verify page has a short summary of the draw, but not the full specification.
+- [x] Label legacy and manually resulted games as not verifiable.
 
 ## Phase 9: Rollout checklist
 

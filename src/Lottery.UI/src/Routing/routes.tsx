@@ -65,6 +65,10 @@ const routes: Array<RouteObject> = [
         element: <pages.Games.GameDetail.Page />,
       },
       {
+        path: "/games/:id/verify",
+        element: <pages.Games.VerifyGame.Page />,
+      },
+      {
         path: "/games/:id/edit",
         element: (
           <ProtectedRoute

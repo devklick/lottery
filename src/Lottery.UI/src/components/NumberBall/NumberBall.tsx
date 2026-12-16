@@ -1,5 +1,5 @@
 import { Badge, MantineColorsTuple, useMantineTheme } from "@mantine/core";
-import { CSSProperties } from "react";
+import { CSSProperties, ReactNode } from "react";
 
 interface NumberBallProps {
   selected: boolean;
@@ -8,6 +8,8 @@ interface NumberBallProps {
   onClick?(value: number): void;
   cursor?: CSSProperties["cursor"];
   colorRange?: MantineColorsTuple;
+  /** Shown instead of the value, e.g. a placeholder for a number that hasn't been drawn yet. */
+  label?: ReactNode;
 }
 
 export default function NumberBall({
@@ -16,6 +18,7 @@ export default function NumberBall({
   value,
   cursor: _cursor,
   colorRange: _colorRange,
+  label,
   onClick,
 }: NumberBallProps) {
   const theme = useMantineTheme();
@@ -54,7 +57,7 @@ export default function NumberBall({
       onClick={() => handleClick(value)}
       className="number-ball"
     >
-      {value}
+      {label ?? value}
     </Badge>
   );
 }
