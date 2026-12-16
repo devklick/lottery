@@ -13,6 +13,7 @@ using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Entities.Idt;
 using Lottery.DB.Entities.Ref;
 using Lottery.Resulting;
+using Lottery.Resulting.ProvablyFair;
 
 namespace Lottery.Api.Services;
 
@@ -20,7 +21,8 @@ public class GameService(
     GameRepository gameRepository,
     UserService userService,
     ResultService resultService,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    GameDrawFactory gameDrawFactory)
 {
     public async Task<Result<CreateGameResponse>> CreateGame(CreateGameRequest request)
     {
@@ -50,6 +52,10 @@ public class GameService(
             p.CreatedById = entity.CreatedById;
             p.State = entity.State;
         });
+
+        // The game's id is assigned when it's mapped (ToGame), so the draw can commit to it before it's saved.
+        entity.Draw = gameDrawFactory.Create(entity.Id, entity.DrawTime);
+        entity.Draw.CreatedById = entity.CreatedById;
 
         var game = await gameRepository.CreateGame(entity);
 
@@ -307,4 +313,4 @@ public class GameService(
             Value = new ResultGameResponse()
         };
     }
-}
+}

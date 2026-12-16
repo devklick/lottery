@@ -72,6 +72,7 @@ public class Program
 
         builder.Services.AddSeedEncryptor(builder.Configuration);
         builder.Services.AddSeedGenerator();
+        builder.Services.AddGameDrawFactory();
 
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
         {

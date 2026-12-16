@@ -141,8 +141,9 @@ Pure code with no I/O, implementing the specification exactly.
 
 ## Phase 6: Game creation and editing (API)
 
-- [ ] `GameService.CreateGame`: create the seed, commitment, encrypted seed and round (from the draw time,
+- [x] `GameService.CreateGame`: create the seed, commitment, encrypted seed and round (from the draw time,
   using `DrawAlgorithms.Current`), and add the `GameDraw` and `GameDrawSecret` with the game.
+  Done by `GameDrawFactory` (in `Lottery.Resulting`), which wipes the seed after use.
 - [ ] The API must never load a `GameDrawSecret` (it can't read the seed, so the query fails): don't include
   `GameDraw.Secret`, and change secrets only by inserting, or with `ExecuteUpdate` / `ExecuteDelete`.
 - [ ] `GameService.EditGame`: when the draw time changes (only possible while the game is in the future),

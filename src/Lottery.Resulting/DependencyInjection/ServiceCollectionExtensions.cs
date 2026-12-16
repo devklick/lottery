@@ -122,6 +122,8 @@ public static partial class ServiceCollectionExtensions
         return services;
     }
 
+    public static IServiceCollection AddGameDrawFactory(this IServiceCollection services) => services.AddSingleton<GameDrawFactory>();
+
     /// <summary>
     /// Reads a PEM key from a file.
     /// </summary>

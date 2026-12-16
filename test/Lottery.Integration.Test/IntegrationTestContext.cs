@@ -1,4 +1,5 @@
 using Lottery.Integration.Test.Abstractions;
+using Lottery.DB.Context;
 using Lottery.Integration.Test.Data;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -41,6 +42,12 @@ public class IntegrationTestContext : IAsyncDisposable
         await context.SeedData();
         return context;
     }
+
+    /// <summary>
+    /// Creates a context connected directly to the test database (as its owner, so not limited by the API's
+    /// permissions), for arranging and asserting on data. The caller disposes it.
+    /// </summary>
+    public LotteryDBContext CreateDbContext() => TestDatabase.CreateDbContext(_connectionString);
 
     /// <summary>
     /// Sut the "current" time to a mocked value.
