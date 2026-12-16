@@ -19,6 +19,9 @@ public class GetGameResponse
     public List<Prize> Prizes { get; set; } = [];
     public List<Result> Results { get; set; } = [];
 
+    // Not available for games created before provably fair implementation was added
+    public ProvablyFairDraw? ProvablyFair { get; set; }
+
     public class Selection
     {
         public required Guid Id { get; set; }
@@ -37,5 +40,18 @@ public class GetGameResponse
         public Guid Id { get; set; }
         public Guid SelectionId { get; set; }
         public int SelectionNumber { get; set; }
+    }
+
+    public class ProvablyFairDraw
+    {
+        public required string Commitment { get; set; }
+        public required string BeaconRound { get; set; }
+        public required DateTime BeaconPublishTime { get; set; }
+        public required int AlgorithmVersion { get; set; }
+
+        // The following properties are only available after the draw has taken place
+        public string? RevealedSeed { get; set; }
+        public string? BeaconRandomness { get; set; }
+        public string? BeaconSignature { get; set; }
     }
 }

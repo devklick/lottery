@@ -126,6 +126,10 @@ public class GameService(
             {
                 Include = true,
                 State = ItemState.Enabled
+            },
+            drawFilter: new()
+            {
+                Include = true
             });
 
         return game == null

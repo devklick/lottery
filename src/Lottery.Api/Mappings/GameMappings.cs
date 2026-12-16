@@ -3,6 +3,7 @@ using Lottery.Api.Models.Game.Edit;
 using Lottery.Api.Models.Game.Get;
 using Lottery.Api.Models.Game.Search;
 using Lottery.DB.Entities.Dbo;
+using Lottery.Resulting.ProvablyFair;
 
 namespace Lottery.Api.Mappings;
 
@@ -113,6 +114,19 @@ public static class GameMappings
             SelectionId = r.SelectionId,
             SelectionNumber = GetSelectionNumber(r),
         })],
+        ProvablyFair = game.Draw?.ToProvablyFairDraw(),
+    };
+
+    public static GetGameResponse.ProvablyFairDraw ToProvablyFairDraw(this GameDraw draw) => new()
+    {
+        // The published version number (see docs/provably-fair.md), not the enum member's name.
+        AlgorithmVersion = (int)draw.AlgorithmVersion,
+        BeaconPublishTime = DrawAlgorithms.Get(draw.AlgorithmVersion).Beacon.GetRoundTime(draw.BeaconRound).UtcDateTime,
+        BeaconRound = draw.BeaconRound,
+        Commitment = draw.Commitment,
+        BeaconRandomness = draw.BeaconRandomness,
+        BeaconSignature = draw.BeaconSignature,
+        RevealedSeed = draw.RevealedSeed
     };
     #endregion
 

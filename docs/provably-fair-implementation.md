@@ -144,17 +144,18 @@ Pure code with no I/O, implementing the specification exactly.
 - [x] `GameService.CreateGame`: create the seed, commitment, encrypted seed and round (from the draw time,
   using `DrawAlgorithms.Current`), and add the `GameDraw` and `GameDrawSecret` with the game.
   Done by `GameDrawFactory` (in `Lottery.Resulting`), which wipes the seed after use.
-- [ ] The API must never load a `GameDrawSecret` (it can't read the seed, so the query fails): don't include
+- [x] The API must never load a `GameDrawSecret` (it can't read the seed, so the query fails): don't include
   `GameDraw.Secret`, and change secrets only by inserting, or with `ExecuteUpdate` / `ExecuteDelete`.
 - [x] `GameService.EditGame`: when the draw time changes (only possible while the game is in the future),
   recalculate the round. The seed and commitment don't change.
-- [ ] Repositories: include `Draw` where games are returned (`GameRepository.GetGame`, `SearchGames`).
-- [ ] Responses: add a provably fair section to `GetGameResponse`, `SearchGamesResponseItem` and
-  `EditGameResponse` (in `GameMappings`):
-  - Always: algorithm version (as a number), commitment, round, and when the round is published.
+- [x] Repositories: include `Draw` (never `Secret`) in `GameRepository.GetGame`. Not needed in `SearchGames`,
+  as the UI only shows it on the game page.
+- [x] Responses: a `ProvablyFair` section on `GetGameResponse` (in `GameMappings`), null for legacy games:
+  - Always: algorithm version (as the published number), commitment, round, and when the round is published
+    (derived from the round, as UTC).
   - Once resulted: revealed seed, beacon randomness, beacon signature.
-  - Never: the encrypted seed. Add a test that asserts it doesn't appear in any response.
-- [ ] Integration tests: creating a game creates a draw with a commitment and the expected round;
+  - Never: the encrypted seed or key id. Tested against the create, get, edit and search responses.
+- [x] Integration tests: creating a game creates a draw with a commitment and the expected round;
   editing the draw time updates the round but not the commitment.
 
 ## Phase 7: Resulting
