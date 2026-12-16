@@ -167,6 +167,10 @@ public class GameService(
             {
                 Include = true,
                 State = ItemState.Enabled
+            },
+            drawFilter: new()
+            {
+                Include = true
             });
 
         if (current == null) return new Result<EditGameResponse>
@@ -192,6 +196,9 @@ public class GameService(
                 Messages = [new() { Value = $"The specified changes cannot be applied while the game is in the {currentStatus} state" }]
             };
         }
+
+        // Checked before applying the request: entity and current are the same object, so afterwards they'd match.
+        var drawTimeChanged = request.Body.DrawTime != current.DrawTime;
 
         var entity = current;
         request.Body.ApplyTo(entity);
@@ -264,6 +271,14 @@ public class GameService(
                 Position = reqPrize.Position,
                 NumberMatchCount = reqPrize.NumberMatchCount
             });
+        }
+
+        // The draw uses the first beacon round at or after the draw time, so a new draw time means a new round.
+        // Only possible while the game is in the future (checked above), before anyone has entered. The seed and
+        // commitment don't change. Legacy games have no draw.
+        if (drawTimeChanged && entity.Draw is not null)
+        {
+            entity.Draw.BeaconRound = GameDrawFactory.RecalculateBeaconRound(entity.Draw, entity.DrawTime);
         }
 
         await gameRepository.UpdateGame(entity);

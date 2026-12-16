@@ -21,4 +21,9 @@ public class GetGame
         public bool Include { get; set; }
         public ItemState? State { get; set; }
     }
+
+    public class GameDrawFilter
+    {
+        public bool Include { get; set; }
+    }
 }

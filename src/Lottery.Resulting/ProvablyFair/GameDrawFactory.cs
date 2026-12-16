@@ -42,6 +42,16 @@ public sealed class GameDrawFactory(ISeedGenerator seedGenerator, SeedEncryptor 
     }
 
     /// <summary>
+    /// The beacon round for an existing draw with a new draw time, using the draw's own algorithm version (not
+    /// <see cref="DrawAlgorithms.Current"/>), so editing a game never changes how its draw is made.
+    /// </summary>
+    public static string RecalculateBeaconRound(GameDraw draw, DateTime drawTime)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        return DrawAlgorithms.Get(draw.AlgorithmVersion).Beacon.GetRoundAt(ToUtc(drawTime));
+    }
+
+    /// <summary>
     /// Draw times are stored as UTC, so an unspecified kind is treated as UTC. A local time (e.g. from a request
     /// with an offset) is converted, rather than relabelled.
     /// </summary>

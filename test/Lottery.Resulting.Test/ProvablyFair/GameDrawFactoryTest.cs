@@ -173,6 +173,34 @@ public sealed class GameDrawFactoryTest : IDisposable
         Assert.NotNull(factory.Create(GameId, Round1000000Time, null).Secret);
     }
 
+    [Fact]
+    public void RecalculateBeaconRound_UsesTheNewDrawTime()
+    {
+        var draw = _factory.Create(GameId, Round1000000Time, null);
+
+        Assert.Equal("1000020", GameDrawFactory.RecalculateBeaconRound(draw, Round1000000Time.AddMinutes(1)));
+        Assert.Equal("1000001", GameDrawFactory.RecalculateBeaconRound(draw, Round1000000Time.AddMilliseconds(1)));
+    }
+
+    [Fact]
+    public void RecalculateBeaconRound_MatchesCreate()
+    {
+        var newDrawTime = Round1000000Time.AddHours(3).AddMilliseconds(1234);
+        var draw = _factory.Create(GameId, Round1000000Time, null);
+
+        Assert.Equal(
+            _factory.Create(GameId, newDrawTime, null).BeaconRound,
+            GameDrawFactory.RecalculateBeaconRound(draw, newDrawTime));
+    }
+
+    [Fact]
+    public void RecalculateBeaconRound_ConvertsLocalTimeToUtc()
+    {
+        var draw = _factory.Create(GameId, Round1000000Time, null);
+
+        Assert.Equal("1000000", GameDrawFactory.RecalculateBeaconRound(draw, Round1000000Time.ToLocalTime()));
+    }
+
     private sealed class SeedGeneratorStub(int length = 32) : ISeedGenerator
     {
         // Vector 1 seed from docs/provably-fair.md: 000102…1f

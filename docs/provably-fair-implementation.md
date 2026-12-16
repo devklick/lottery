@@ -146,7 +146,7 @@ Pure code with no I/O, implementing the specification exactly.
   Done by `GameDrawFactory` (in `Lottery.Resulting`), which wipes the seed after use.
 - [ ] The API must never load a `GameDrawSecret` (it can't read the seed, so the query fails): don't include
   `GameDraw.Secret`, and change secrets only by inserting, or with `ExecuteUpdate` / `ExecuteDelete`.
-- [ ] `GameService.EditGame`: when the draw time changes (only possible while the game is in the future),
+- [x] `GameService.EditGame`: when the draw time changes (only possible while the game is in the future),
   recalculate the round. The seed and commitment don't change.
 - [ ] Repositories: include `Draw` where games are returned (`GameRepository.GetGame`, `SearchGames`).
 - [ ] Responses: add a provably fair section to `GetGameResponse`, `SearchGamesResponseItem` and
