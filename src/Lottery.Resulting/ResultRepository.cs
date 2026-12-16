@@ -11,9 +11,6 @@ public class ResultRepository(LotteryDBContext db, TimeProvider timeProvider) : 
 {
     private readonly TimeProvider _timeProvider = timeProvider;
 
-    public async Task<List<Game>> GetGamesToResult()
-        => await GamesToResult().ToListAsync();
-
     public async Task<List<Guid>> GetGameIdsToResult()
         => await GamesToResult().Select(g => g.Id).ToListAsync();
 

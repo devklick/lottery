@@ -34,14 +34,6 @@ public partial class ResultService(
     private partial void LogPrizesWon(int winnerCount, int position, Guid gameId, IEnumerable<string> playerEntryMessages);
     #endregion
 
-    public async Task<IEnumerable<Game>> GetGamesToResult()
-    {
-        _logger.LogTrace(nameof(GetGamesToResult));
-        var games = await _repository.GetGamesToResult();
-        LogGamesFound(games.Count);
-        return games;
-    }
-
     public async Task<List<Guid>> GetGameIdsToResult()
     {
         _logger.LogTrace(nameof(GetGameIdsToResult));

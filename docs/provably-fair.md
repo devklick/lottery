@@ -276,7 +276,8 @@ that it is discarded.
   drawn with a cryptographically secure random number generator, but cannot be verified.
 - **Manually resulted games** (result mode `Manual`) have their winning numbers supplied by an
   administrator. This is only possible when manual resulting is enabled, which is intended for local
-  development and testing only. Their results will not match the commitment, and are labelled as manual.
+  development and testing only. Their results are labelled as manual, and their seed is never revealed, so
+  they can't be verified.
 
 ## Operator commitments
 

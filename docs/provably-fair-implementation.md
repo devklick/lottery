@@ -12,10 +12,10 @@ Status: `[x]` done, `[ ]` to do.
 
 Problems in the current resulting process that would get in the way of everything after it.
 
-- [x] `ResultRepository.GetGamesToResult` excludes games that have already been resulted (`ResultedAt == null`).
-- [x] Only enabled selections can be drawn (`GetGamesToResult` includes enabled selections only).
+- [x] `ResultRepository.GamesToResult` excludes games that have already been resulted (`ResultedAt == null`).
+- [x] Only enabled selections can be drawn (`GamesToResult` includes enabled selections only).
 - [x] Retrying a partially resulted game re-uses its saved results instead of drawing again
-  (`GetGamesToResult` includes results; `GetWinningSelections` matches on `SelectionId`).
+  (`GamesToResult` includes results; `GetWinningSelections` matches on `SelectionId`).
 - [x] Game status is calculated from the app's `TimeProvider` (`Game.GetGameStatus(utcNow)`), not `DateTime.UtcNow`.
 - [x] Integration test infrastructure for `ResultService` (`ResultingTestBase`, `ResultingTestContext`, `GameBuilder`).
 - [x] `ResultWorker` doesn't stop when one game fails: log the failure and continue with the next game.
@@ -160,7 +160,7 @@ Pure code with no I/O, implementing the specification exactly.
 
 ## Phase 7: Resulting
 
-- [ ] `GetGamesToResult` includes `Draw` and `Draw.Secret`.
+- [ ] `ResultRepository.GamesToResult` includes `Draw` and `Draw.Secret`.
 - [ ] `ResultService.ResultGame`, with no manual numbers:
   - **No `GameDraw` (legacy):** draw with the fixed `Rng`, as now.
   - **With a `GameDraw`:**
@@ -172,8 +172,9 @@ Pure code with no I/O, implementing the specification exactly.
     4. In one transaction: save the results, the revealed seed, beacon randomness and signature,
        the entry prizes, and `ResultedAt`, and delete the `GameDrawSecret` (the seed is now public).
   - **Retry of a partially resulted game:** re-use the saved results (as now), and still save the reveal.
-- [ ] Manual numbers (only when `AllowManualResulting` is enabled): result mode `Manual`. Reveal the seed
-  anyway; the results won't verify, which correctly shows they weren't drawn.
+- [ ] Manual numbers (only when `AllowManualResulting` is enabled, through the API): result mode `Manual`.
+  The seed is never revealed, as the API can't decrypt it: the draw keeps its secret, and shows no reveal.
+  The shared resulting core must therefore not require a reveal, or touch `GameDrawSecret`, for manual results.
 - [ ] `ResultWorker`: treat "not ready" as normal; log real failures without stopping (phase 0).
 - [ ] Voiding (see "Operator commitments" in the specification):
   - A voided state on the game (e.g. `VoidedAt` and `VoidReason`), with a `Voided` game status; voided
