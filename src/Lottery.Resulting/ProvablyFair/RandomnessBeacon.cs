@@ -1,3 +1,5 @@
+using Lottery.Resulting.ProvablyFair.Beacon;
+
 namespace Lottery.Resulting.ProvablyFair;
 
 /// <summary>
@@ -23,6 +25,15 @@ public abstract record RandomnessBeacon
     /// Base URLs of public endpoints that serve this beacon's output.
     /// </summary>
     public required IReadOnlyList<Uri> Endpoints { get; init; }
+
+    /// <summary>
+    /// How long after <see cref="GetRoundTime"/> an endpoint that doesn't have the round yet is treated as
+    /// <see cref="BeaconResult.NotYetAvailable"/> rather than as failing. Endpoints can take a moment to serve a new
+    /// round, and some return 404 for it until they do.
+    ///
+    /// Only affects when the round is fetched, not how it's verified.
+    /// </summary>
+    public required int GracePeriodSeconds { get; init; }
 
     /// <summary>
     /// The identifier of the first round published at or after <paramref name="time"/>.

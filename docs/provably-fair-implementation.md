@@ -122,16 +122,20 @@ Pure code with no I/O, implementing the specification exactly.
 
 ## Phase 5: Beacon client
 
-- [ ] `IBeaconClient` in `Lottery.Resulting/ProvablyFair`, with a drand implementation using a typed
-  `HttpClient` and the endpoints from the version's `DrandBeacon`:
-  - `GetRoundAsync(round)` returns the randomness and signature, or "not yet available" (a normal outcome, not an error).
-  - Fall back to the next endpoint when one fails.
-- [ ] Verify each round before use:
-  - `randomness == SHA-256(signature)`.
-  - **To start:** fetch the round from two endpoints and require them to match.
-  - **Later:** verify the BLS signature against the pinned public key with a BLS library, removing the
+- [x] `IBeaconClient<TBeacon>` in `Lottery.Resulting/ProvablyFair/Beacon`, with `DrandBeaconClient` using a typed
+  `HttpClient` (`AddBeaconClients`, 10 second timeout) and the endpoints from the version's `DrandBeacon`:
+  - `GetRoundAsync(beacon, round)` returns the verified round, "not yet available" (a normal outcome, not an
+    error), or a failure with a reason. Only cancellation throws.
+  - Not yet available: before the round's publish time (no request is made), on 425, or on 404 within
+    `GracePeriodSeconds` of the publish time.
+  - Fall back to the next endpoint when one fails, times out or returns invalid data.
+- [x] Verify each round before use:
+  - The response is for the requested round.
+  - `randomness = SHA-256(signature)` is always computed; if the response includes `randomness`, it must match.
+  - **To start:** fetch the round from two endpoints and require them to match. If any two disagree, fail.
+  - [ ] **Later:** verify the BLS signature against the pinned public key with a BLS library, removing the
     need to trust the endpoints.
-- [ ] Tests with a stubbed `HttpMessageHandler`: available, not yet available, endpoints disagree,
+- [x] Tests with a stubbed `HttpMessageHandler`: available, not yet available, endpoints disagree,
   randomness doesn't match signature, endpoint failure with fallback. Use the specification's
   round `1000000` as real data.
 

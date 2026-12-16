@@ -1,11 +1,14 @@
 using System.Security.Cryptography;
 
 using Lottery.Resulting.Options;
+using Lottery.Resulting.ProvablyFair;
+using Lottery.Resulting.ProvablyFair.Beacon;
 using Lottery.Resulting.ProvablyFair.Encryption;
 using Lottery.Resulting.ProvablyFair.Seeding;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -14,6 +17,26 @@ namespace Lottery.Resulting.DependencyInjection;
 
 public static partial class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// How long a single request to a beacon endpoint may take before it's treated as a failure, and the next
+    /// endpoint tried.
+    /// </summary>
+    private static readonly TimeSpan BeaconRequestTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Adds a client for each kind of <see cref="RandomnessBeacon"/>: currently <see cref="IBeaconClient{TBeacon}"/>
+    /// of <see cref="DrandBeacon"/>, as a typed <see cref="HttpClient"/>. Also adds <see cref="TimeProvider.System"/>
+    /// if no <see cref="TimeProvider"/> is registered.
+    /// </summary>
+    public static IServiceCollection AddBeaconClients(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddHttpClient<IBeaconClient<DrandBeacon>, DrandBeaconClient>(
+            client => client.Timeout = BeaconRequestTimeout);
+
+        return services;
+    }
+
     /// <summary>
     /// Adds the <see cref="ISeedGenerator"/> that creates each game's secret seed.
     /// </summary>

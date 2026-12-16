@@ -50,10 +50,21 @@ pinned by this version (they can be confirmed at `<endpoint>/<chain hash>/info`)
 | Scheme | `bls-unchained-g1-rfc9380` |
 | Genesis time | `1692803367` (2023-08-23T15:09:27Z), the publication time of round 1 |
 | Period | 3 seconds |
-| Public endpoints | `https://api.drand.sh`, `https://api2.drand.sh`, `https://api3.drand.sh`, `https://drand.cloudflare.com` |
 
-A round is fetched from `<endpoint>/<chain hash>/public/<round>`, which returns its `randomness` and
-`signature` as hex. For this network, `randomness = SHA-256(signature)`.
+A round consists of its number, its `signature` and its `randomness`. For this network,
+`randomness = SHA-256(signature)`.
+
+**Where rounds come from.** How a round is fetched isn't part of the algorithm: a round can be obtained from
+any source (a public endpoint, another relay, or your own drand node), and is valid as long as it verifies
+against the parameters above. Changing endpoints or API versions doesn't change the algorithm version, and
+doesn't affect the verifiability of existing draws.
+
+For example, the operator currently fetches rounds from drand's v1 HTTP API, at
+`<endpoint>/<chain hash>/public/<round>` (which returns the `randomness` and `signature` as hex), using these
+endpoints:
+
+- `https://api.drand.sh`, `https://api2.drand.sh` and `https://api3.drand.sh`, run by the drand team
+- `https://drand.cloudflare.com`, run by Cloudflare
 
 **Choosing the round.** The round is the first round published at or after the game's draw time `T`
 (as a Unix time in seconds, which may be fractional):
