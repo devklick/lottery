@@ -164,7 +164,8 @@ public abstract class IntegrationTestBase(ITestContextAccessor testContextAccess
 
         var queryString = UrlHelpers.BuildQueryString(request);
         var response = await context.Client.GetAsync(
-            $"/game/search?{queryString}",
+            // BuildQueryString includes the leading "?".
+            $"/game/search{queryString}",
             CancellationToken);
 
         if (response.StatusCode != HttpStatusCode.OK)

@@ -10,10 +10,10 @@ namespace Lottery.Api.Models.Game.Create;
 
 public class CreateGameRequestBody : IValidatableObject
 {
-    [Required]
+    [Required, CompareWithOther(ComparisonType.LessThan, nameof(CloseTime))]
     public required DateTime StartTime { get; set; }
 
-    [Required]
+    [Required, CompareWithOther(ComparisonType.LessThanOrEqual, nameof(DrawTime))]
     public required DateTime CloseTime { get; set; }
 
     [Required]

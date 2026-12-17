@@ -42,6 +42,18 @@ public class Game : EntityObject
     public DateTime? ResultedAt { get; set; }
 
     /// <summary>
+    /// When the game was voided, or null if it hasn't been. A voided game is never resulted, and gets no prizes.
+    /// Only possible for the reasons in <see cref="GameVoidReason"/> (see "Operator commitments" in
+    /// docs/provably-fair.md). Published with the game.
+    /// </summary>
+    public DateTime? VoidedAt { get; set; }
+
+    /// <summary>
+    /// Why the game was voided, or null if it hasn't been. Published with the game.
+    /// </summary>
+    public GameVoidReason? VoidReason { get; set; }
+
+    /// <summary>
     /// The name allocated to the game.
     /// </summary>
     [Required, StringLength(64)]
@@ -81,6 +93,14 @@ public class Game : EntityObject
 
     public List<GameResult> Results { get; set; } = [];
 
+    /// <summary>
+    /// The inputs to the game's provably fair draw.
+    ///
+    /// Null for games created before provably fair resulting, or if not included
+    /// in the query fetching the game.
+    /// </summary>
+    public GameDraw? Draw { get; set; }
+
     #endregion
 
     #region Helpers
@@ -95,6 +115,7 @@ public class Game : EntityObject
     {
         var now = utcNow.UtcDateTime;
 
+        if (VoidedAt.HasValue) return GameStatus.Voided;
         if (ResultedAt.HasValue) return GameStatus.Resulted;
         if (StartTime > now) return GameStatus.Future;
         if (DrawTime > now) return GameStatus.Open;

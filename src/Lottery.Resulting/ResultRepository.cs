@@ -4,6 +4,7 @@ using Lottery.DB.Entities.Ref;
 using Lottery.DB.Repository;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Lottery.Resulting;
 
@@ -11,21 +12,80 @@ public class ResultRepository(LotteryDBContext db, TimeProvider timeProvider) : 
 {
     private readonly TimeProvider _timeProvider = timeProvider;
 
-    public async Task<List<Game>> GetGamesToResult()
-    {
-        return await _db.Games
+    public async Task<List<Guid>> GetGameIdsToResult()
+        => await GamesToResult().Select(g => g.Id).ToListAsync();
+
+    /// <summary>
+    /// Gets a single game, with everything needed to result it, if it is still waiting to be resulted.
+    /// </summary>
+    public async Task<Game?> GetGameToResult(Guid gameId)
+        => await GamesToResult().SingleOrDefaultAsync(g => g.Id == gameId);
+
+    /// <summary>
+    /// Gets the ids of games with a provably fair draw whose inputs are due to be checked.
+    /// </summary>
+    public async Task<List<Guid>> GetGameIdsToCheck()
+        => await GamesToCheck().Select(g => g.Id).ToListAsync();
+
+    /// <summary>
+    /// Gets a single game, with everything needed to check its draw's inputs, if a check is still due.
+    /// </summary>
+    public async Task<Game?> GetGameToCheck(Guid gameId)
+        => await WithDrawInputs(GamesToCheck()).SingleOrDefaultAsync(g => g.Id == gameId);
+
+    /// <summary>
+    /// Games that are ready to be resulted, including everything needed to result them.
+    /// </summary>
+    private IQueryable<Game> GamesToResult()
+        => WithDrawInputs(_db.Games
             .Where(g => g.State == ItemState.Enabled)
             .Where(g => g.DrawTime <= _timeProvider.GetUtcNow())
             .Where(g => g.ResultedAt == null)
+            // Voided games are never resulted.
+            .Where(g => g.VoidedAt == null));
+
+    /// <summary>
+    /// Games with a provably fair draw whose inputs are due to be checked: they've opened, or closed, since they were
+    /// last checked. Voided and resulted games are never checked.
+    /// </summary>
+    private IQueryable<Game> GamesToCheck()
+    {
+        var now = _timeProvider.GetUtcNow();
+        return _db.Games
+            .Where(g => g.State == ItemState.Enabled)
+            .Where(g => g.ResultedAt == null && g.VoidedAt == null)
+            .Where(g => g.Draw != null)
+            .Where(g => (g.StartTime <= now && g.Draw!.OpenCheckedAt == null)
+                || (g.CloseTime <= now && g.Draw!.CloseCheckedAt == null));
+    }
+
+    /// <summary>
+    /// Includes everything needed to draw a game, or check its draw's inputs.
+    /// </summary>
+    private static IQueryable<Game> WithDrawInputs(IQueryable<Game> games)
+    {
+        return games
             // Only enabled selections can be drawn
             .Include(g => g.Selections.Where(s => s.State == ItemState.Enabled))
             .Include(g => g.Prizes)
             // Results will exist if a previous attempt failed after drawing but before
             // allocating prizes. They're needed so the same results are re-used.
             .Include(g => g.Results.Where(r => r.State == ItemState.Enabled))
-            .AsSplitQuery()
-            .ToListAsync();
+            // The draw's inputs, including the encrypted seed, which only the resulting service can read. Null for
+            // legacy games; the secret is null once the seed has been revealed.
+            .Include(g => g.Draw).ThenInclude(d => d!.Secret)
+            .AsSplitQuery();
     }
+
+    /// <summary>
+    /// Starts a transaction on this repository's context. Commit it, or dispose it to roll back.
+    /// </summary>
+    public async Task<IDbContextTransaction> BeginTransactionAsync() => await _db.Database.BeginTransactionAsync();
+
+    /// <summary>
+    /// Deletes a draw's encrypted seed on the next save, once the seed has been revealed.
+    /// </summary>
+    public void RemoveDrawSecret(GameDrawSecret secret) => _db.GameDrawSecrets.Remove(secret);
 
     public async Task AddGameResults(IEnumerable<GameResult> winningSelections)
         => await _db.GameResults.AddRangeAsync(winningSelections);

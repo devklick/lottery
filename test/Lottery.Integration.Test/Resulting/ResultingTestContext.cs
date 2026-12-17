@@ -4,7 +4,12 @@ using Lottery.DB.Extensions;
 using Lottery.Integration.Test.Abstractions;
 using Lottery.Integration.Test.Data;
 using Lottery.Resulting;
+using Lottery.Resulting.DependencyInjection;
 using Lottery.Resulting.Options;
+using Lottery.Resulting.ProvablyFair;
+using Lottery.Resulting.ProvablyFair.Beacon;
+using Lottery.Resulting.ProvablyFair.Encryption;
+using Lottery.Test.Common;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +42,12 @@ public sealed class ResultingTestContext : IAsyncDisposable
     /// </summary>
     public ResultServiceOptions Options { get; }
 
+    /// <summary>
+    /// The beacon client used by the drawer, in place of drand. Set what it returns before resulting.
+    /// By default every round is available, with real round 1000000's randomness and signature.
+    /// </summary>
+    public StubBeaconClient Beacon { get; } = new();
+
     private ResultingTestContext(string connectionString, FakeTimeProvider timeProvider, ResultServiceOptions options)
     {
         _connectionString = connectionString;
@@ -51,6 +62,10 @@ public sealed class ResultingTestContext : IAsyncDisposable
         services.AddScoped<ResultService>();
         services.AddSingleton<TimeProvider>(timeProvider);
         services.AddSingleton(Microsoft.Extensions.Options.Options.Create(options));
+        // The private key matching the public key games are created with (see GameBuilder.WithDraw).
+        services.AddSingleton(_ => new SeedDecryptor(TestSeedKeys.CreatePrivateKey()));
+        services.AddSingleton<IBeaconClient<DrandBeacon>>(Beacon);
+        services.AddAutomatedResultService();
 
         _services = services.BuildServiceProvider(new ServiceProviderOptions
         {
@@ -88,21 +103,51 @@ public sealed class ResultingTestContext : IAsyncDisposable
     }
 
     /// <summary>
-    /// Runs a single iteration of the <c>ResultWorker</c> loop: find the games to result, then
-    /// result each one with no manual numbers.
-    ///
-    /// Unlike the worker, failures are returned rather than thrown, so tests can assert on them.
+    /// Runs an action against an <see cref="AutomatedResultService"/> in its own DI scope, as the worker does.
     /// </summary>
-    public Task<List<(Guid GameId, Result<GameEntity> Result)>> RunWorkerIterationAsync()
-        => WithResultService(async service =>
+    public async Task<T> WithAutomatedResultService<T>(Func<AutomatedResultService, Task<T>> action)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<AutomatedResultService>());
+    }
+
+    /// <summary>
+    /// Runs a single iteration of the <c>ResultWorker</c> loop, the same way the worker does: check the draw inputs of
+    /// the games due a check, then find the ids of the games to result, and result each one with
+    /// <see cref="AutomatedResultService"/>, each in its own scope.
+    ///
+    /// Unlike the worker, outcomes are returned rather than logged, so tests can assert on them. Games that are no
+    /// longer due a check, or ready, when loaded are left out, as the worker ignores them.
+    /// </summary>
+    public async Task<List<(Guid GameId, AutomatedResult Result)>> RunWorkerIterationAsync(CancellationToken cancellationToken = default)
+        => (await RunWorkerIterationWithChecksAsync(cancellationToken)).Results;
+
+    /// <inheritdoc cref="RunWorkerIterationAsync"/>
+    public async Task<(List<(Guid GameId, InputsCheckResult Result)> Checks, List<(Guid GameId, AutomatedResult Result)> Results)>
+        RunWorkerIterationWithChecksAsync(CancellationToken cancellationToken = default)
+    {
+        var checks = new List<(Guid GameId, InputsCheckResult Result)>();
+        foreach (var gameId in await WithAutomatedResultService(service => service.GetGameIdsToCheck()))
         {
-            var results = new List<(Guid GameId, Result<GameEntity> Result)>();
-            foreach (var game in await service.GetGamesToResult())
-            {
-                results.Add((game.Id, await service.ResultGame(game, [])));
-            }
-            return results;
-        });
+            var check = await WithAutomatedResultService(service => service.CheckGameInputsAsync(gameId));
+            if (check is not InputsCheckResult.NoLongerDue) checks.Add((gameId, check));
+        }
+
+        return (checks, await ResultGamesAsync(cancellationToken));
+    }
+
+    private async Task<List<(Guid GameId, AutomatedResult Result)>> ResultGamesAsync(CancellationToken cancellationToken)
+    {
+        var gameIds = await WithAutomatedResultService(service => service.GetGameIdsToResult());
+
+        var results = new List<(Guid GameId, AutomatedResult Result)>();
+        foreach (var gameId in gameIds)
+        {
+            var result = await WithAutomatedResultService(service => service.ResultGameAsync(gameId, cancellationToken));
+            if (result is not AutomatedResult.NoLongerReady) results.Add((gameId, result));
+        }
+        return results;
+    }
 
     /// <summary>
     /// Disposes of the services and deletes all data from the test database.

@@ -18,4 +18,5 @@ public static class NpgsqlDbContextOptionsBuilderExtensions
             .MapEnum<ItemState>("item_state")
             .MapEnum<AccountType>("account_type")
             .MapEnum<ResultMode>("result_mode");
+    // DrawAlgorithmVersion is deliberately not mapped: it's stored as an integer, the published version number.
 }

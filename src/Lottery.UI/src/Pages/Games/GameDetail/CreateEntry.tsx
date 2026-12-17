@@ -86,6 +86,8 @@ function CreateEntry({
       case "closed":
       case "resulted":
         return "Game is now closed";
+      case "voided":
+        return "Game was voided";
     }
   })();
 

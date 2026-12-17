@@ -1,3 +1,9 @@
+secrets:
+  seed_private_key:
+    file: ${LOTTERY_SEED_PRIVATE_KEY_PATH:?Set LOTTERY_SEED_PRIVATE_KEY_PATH in .env}
+  seed_public_key:
+    file: ${LOTTERY_SEED_PUBLIC_KEY_PATH:?Set LOTTERY_SEED_PUBLIC_KEY_PATH in .env}
+
 services:
   db:
     labels:
@@ -80,6 +86,11 @@ services:
       # Allows games to be resulted with pre-determined winning numbers. Intended for local testing only.
       ResultServiceOptions__AllowManualResulting: ${LOTTERY_ALLOW_MANUAL_RESULTING:-false}
       ConnectionStrings__Default: Host=db;Database=${LOTTERY_POSTGRES_DB};Username=${LOTTERY_API_DB_USER};Password=${LOTTERY_API_DB_PASSWORD}
+      SeedEncryption__PublicKeyPath: /run/secrets/seed_public_key
+
+    # API should only have access to public key, not private key
+    secrets:
+      - seed_public_key
 
   resulting:
     labels:
@@ -97,6 +108,11 @@ services:
 
     environment:
       ConnectionStrings__Default: Host=db;Database=${LOTTERY_POSTGRES_DB};Username=${LOTTERY_RESULTS_DB_USER};Password=${LOTTERY_RESULTS_DB_PASSWORD}
+      SeedEncryption__PrivateKeyPath: /run/secrets/seed_private_key
+
+    # results service only needs access to private key
+    secrets:
+      - seed_private_key
 
   ui:
     labels:

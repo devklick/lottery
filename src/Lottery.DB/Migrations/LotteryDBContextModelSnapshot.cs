@@ -18,7 +18,7 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212223225_ConvertEnumColumns";
+    public override string LastMigrationId => "20261216170459_AddGameVoiding";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -260,11 +260,130 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                     .HasColumnName("updated_on_utc")
                     .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                b.Property<int?>("VoidReason")
+                    .HasColumnType("integer")
+                    .HasColumnName("void_reason");
+
+                b.Property<DateTime?>("VoidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voided_at");
+
                 b.HasKey("Id");
 
                 b.HasIndex("CreatedById");
 
                 b.ToTable("game", "dbo");
+            });
+
+        modelBuilder.Entity("Lottery.DB.Entities.Dbo.GameDraw", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<int>("AlgorithmVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("algorithm_version");
+
+                b.Property<string>("BeaconRandomness")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("beacon_randomness");
+
+                b.Property<string>("BeaconRound")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("beacon_round");
+
+                b.Property<string>("BeaconSignature")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("beacon_signature");
+
+                b.Property<DateTime?>("CloseCheckedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("close_checked_at");
+
+                b.Property<string>("Commitment")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("commitment");
+
+                b.Property<Guid>("CreatedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_id");
+
+                b.Property<DateTime>("CreatedOnUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_on_utc")
+                    .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                b.Property<Guid>("GameId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("game_id");
+
+                b.Property<DateTime?>("OpenCheckedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("open_checked_at");
+
+                b.Property<string>("RevealedSeed")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("revealed_seed");
+
+                b.Property<ItemState>("State")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("item_state")
+                    .HasDefaultValue(ItemState.Enabled)
+                    .HasColumnName("state");
+
+                b.Property<DateTime>("StateLastUpdatedUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("state_last_updated_utc")
+                    .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                b.Property<DateTime>("UpdatedOnUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_on_utc")
+                    .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedById");
+
+                b.HasIndex("GameId")
+                    .IsUnique();
+
+                b.ToTable("game_draw", "dbo");
+            });
+
+        modelBuilder.Entity("Lottery.DB.Entities.Dbo.GameDrawSecret", b =>
+            {
+                b.Property<Guid>("GameId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("game_id");
+
+                b.Property<byte[]>("EncryptedSeed")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("encrypted_seed");
+
+                b.Property<string>("KeyId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("key_id");
+
+                b.HasKey("GameId");
+
+                b.ToTable("game_draw_secret", "dbo");
             });
 
         modelBuilder.Entity("Lottery.DB.Entities.Dbo.GamePrize", b =>
@@ -343,6 +462,10 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                     .HasColumnName("created_on_utc")
                     .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                b.Property<int?>("DrawPosition")
+                    .HasColumnType("integer")
+                    .HasColumnName("draw_position");
+
                 b.Property<Guid>("GameId")
                     .HasColumnType("uuid")
                     .HasColumnName("game_id");
@@ -378,6 +501,9 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CreatedById");
 
                 b.HasIndex("SelectionId");
+
+                b.HasIndex("GameId", "DrawPosition")
+                    .IsUnique();
 
                 b.HasIndex("GameId", "SelectionId")
                     .IsUnique();
@@ -870,6 +996,37 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                 b.Navigation("CreatedBy");
             });
 
+        modelBuilder.Entity("Lottery.DB.Entities.Dbo.GameDraw", b =>
+            {
+                b.HasOne("Lottery.DB.Entities.Idt.AppUser", "CreatedBy")
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Lottery.DB.Entities.Dbo.Game", "Game")
+                    .WithOne("Draw")
+                    .HasForeignKey("Lottery.DB.Entities.Dbo.GameDraw", "GameId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("CreatedBy");
+
+                b.Navigation("Game");
+            });
+
+        modelBuilder.Entity("Lottery.DB.Entities.Dbo.GameDrawSecret", b =>
+            {
+                b.HasOne("Lottery.DB.Entities.Dbo.GameDraw", "Draw")
+                    .WithOne("Secret")
+                    .HasForeignKey("Lottery.DB.Entities.Dbo.GameDrawSecret", "GameId")
+                    .HasPrincipalKey("Lottery.DB.Entities.Dbo.GameDraw", "GameId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Draw");
+            });
+
         modelBuilder.Entity("Lottery.DB.Entities.Dbo.GamePrize", b =>
             {
                 b.HasOne("Lottery.DB.Entities.Idt.AppUser", "CreatedBy")
@@ -1032,6 +1189,8 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Lottery.DB.Entities.Dbo.Game", b =>
             {
+                b.Navigation("Draw");
+
                 b.Navigation("Entries");
 
                 b.Navigation("Prizes");
@@ -1039,6 +1198,11 @@ partial class LotteryDBContextModelSnapshot : ModelSnapshot
                 b.Navigation("Results");
 
                 b.Navigation("Selections");
+            });
+
+        modelBuilder.Entity("Lottery.DB.Entities.Dbo.GameDraw", b =>
+            {
+                b.Navigation("Secret");
             });
 
         modelBuilder.Entity("Lottery.DB.Entities.Dbo.GamePrize", b =>

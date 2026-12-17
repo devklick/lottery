@@ -13,6 +13,7 @@ using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Entities.Idt;
 using Lottery.DB.Entities.Ref;
 using Lottery.Resulting;
+using Lottery.Resulting.ProvablyFair;
 
 namespace Lottery.Api.Services;
 
@@ -20,7 +21,8 @@ public class GameService(
     GameRepository gameRepository,
     UserService userService,
     ResultService resultService,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    GameDrawFactory gameDrawFactory)
 {
     public async Task<Result<CreateGameResponse>> CreateGame(CreateGameRequest request)
     {
@@ -50,6 +52,10 @@ public class GameService(
             p.CreatedById = entity.CreatedById;
             p.State = entity.State;
         });
+
+        // The game's id is assigned when it's mapped (ToGame), so the draw can commit to it before it's saved.
+        entity.Draw = gameDrawFactory.Create(entity.Id, entity.DrawTime);
+        entity.Draw.CreatedById = entity.CreatedById;
 
         var game = await gameRepository.CreateGame(entity);
 
@@ -120,6 +126,10 @@ public class GameService(
             {
                 Include = true,
                 State = ItemState.Enabled
+            },
+            drawFilter: new()
+            {
+                Include = true
             });
 
         return game == null
@@ -161,6 +171,10 @@ public class GameService(
             {
                 Include = true,
                 State = ItemState.Enabled
+            },
+            drawFilter: new()
+            {
+                Include = true
             });
 
         if (current == null) return new Result<EditGameResponse>
@@ -169,15 +183,33 @@ public class GameService(
             Messages = [new() { Value = "Game not found" }]
         };
 
+        var currentStatus = current.GetGameStatus(timeProvider.GetUtcNow());
+        if (currentStatus == GameStatus.Voided)
+        {
+            return new Result<EditGameResponse>
+            {
+                Status = ResultStatus.BadRequest,
+                Messages = [new() { Value = "A voided game cannot be edited" }]
+            };
+        }
+
+        // The prizes decide how many numbers are drawn (the top prize's match count), so are an input to the draw: once
+        // players can enter, they're fixed, like the selections.
+        var currentPrizes = current.Prizes
+            .Where(p => p.State == ItemState.Enabled)
+            .Select(p => (p.Position, p.NumberMatchCount))
+            .Order();
+        var requestedPrizes = request.Body.Prizes.Select(p => (p.Position, p.NumberMatchCount)).Order();
+
         // The following changes can only be applied when the game is in a future state
         var requireFutureGame = request.Body.Name != current.Name
             || request.Body.CloseTime != current.CloseTime
             || request.Body.DrawTime != current.DrawTime
             || request.Body.MaxSelections != current.Selections.Count
             || request.Body.SelectionsRequiredForEntry != current.SelectionsRequiredForEntry
-            || request.Body.StartTime != current.StartTime;
+            || request.Body.StartTime != current.StartTime
+            || !currentPrizes.SequenceEqual(requestedPrizes);
 
-        var currentStatus = current.GetGameStatus(timeProvider.GetUtcNow());
         if (requireFutureGame && currentStatus != GameStatus.Future)
         {
             return new Result<EditGameResponse>
@@ -186,6 +218,9 @@ public class GameService(
                 Messages = [new() { Value = $"The specified changes cannot be applied while the game is in the {currentStatus} state" }]
             };
         }
+
+        // Checked before applying the request: entity and current are the same object, so afterwards they'd match.
+        var drawTimeChanged = request.Body.DrawTime != current.DrawTime;
 
         var entity = current;
         request.Body.ApplyTo(entity);
@@ -260,6 +295,14 @@ public class GameService(
             });
         }
 
+        // The draw uses the first beacon round at or after the draw time, so a new draw time means a new round.
+        // Only possible while the game is in the future (checked above), before anyone has entered. The seed and
+        // commitment don't change. Legacy games have no draw.
+        if (drawTimeChanged && entity.Draw is not null)
+        {
+            entity.Draw.BeaconRound = GameDrawFactory.RecalculateBeaconRound(entity.Draw, entity.DrawTime);
+        }
+
         await gameRepository.UpdateGame(entity);
 
         await gameRepository.SaveChangesAsync();
@@ -279,7 +322,9 @@ public class GameService(
         var game = await gameRepository.GetGame(request.Route.GameId,
             prizesFilter: new() { Include = true, State = ItemState.Enabled },
             selectionsFilter: new() { Include = true, State = ItemState.Enabled },
-            resultsFilter: new() { Include = true, State = ItemState.Enabled }
+            resultsFilter: new() { Include = true, State = ItemState.Enabled },
+            // Needed so ResultService can refuse to draw a provably fair game with the legacy RNG.
+            drawFilter: new() { Include = true }
         );
         if (game == null)
         {
@@ -307,4 +352,4 @@ public class GameService(
             Value = new ResultGameResponse()
         };
     }
-}
+}

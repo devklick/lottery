@@ -20,5 +20,9 @@ public enum GameStatus
     /// <summary>
     /// Closed and results drawn. Will not move from this state.
     /// </summary>
-    Resulted
+    Resulted,
+    /// <summary>
+    /// Voided (see <see cref="Game.VoidedAt"/>): never resulted, and no prizes. Will not move from this state.
+    /// </summary>
+    Voided
 }

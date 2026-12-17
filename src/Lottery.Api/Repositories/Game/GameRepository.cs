@@ -4,6 +4,7 @@ using System.Linq.Expressions;
 
 using Lottery.Api.Repositories.Game.Filters;
 using Lottery.DB.Context;
+using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Repository;
 using Lottery.DB.Repository.Common;
 
@@ -31,7 +32,8 @@ public partial class GameRepository(LotteryDBContext db, TimeProvider timeProvid
         Guid gameId,
         GetGame.SelectionFilter? selectionsFilter = null,
         GetGame.PrizesFilter? prizesFilter = null,
-        GetGame.ResultsFilter? resultsFilter = null)
+        GetGame.ResultsFilter? resultsFilter = null,
+        GetGame.GameDrawFilter? drawFilter = null)
     {
         var query = _db.Games.Where(g => g.Id == gameId);
         // .AsNoTracking(); 
@@ -54,6 +56,11 @@ public partial class GameRepository(LotteryDBContext db, TimeProvider timeProvid
         {
             query = query.Include(x => x.Results.Where(s =>
                 !resultsFilter.State.HasValue || s.State == resultsFilter.State));
+        }
+
+        if ((drawFilter?.Include) ?? false)
+        {
+            query = query.Include(x => x.Draw);
         }
 
         return await query.FirstOrDefaultAsync();

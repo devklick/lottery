@@ -3,6 +3,7 @@ using Lottery.Api.Models.Game.Edit;
 using Lottery.Api.Models.Game.Get;
 using Lottery.Api.Models.Game.Search;
 using Lottery.DB.Entities.Dbo;
+using Lottery.Resulting.ProvablyFair;
 
 namespace Lottery.Api.Mappings;
 
@@ -95,6 +96,8 @@ public static class GameMappings
         SelectionsRequiredForEntry = game.SelectionsRequiredForEntry,
         MaxEntriesPerPlayer = game.MaxEntriesPerPlayer,
         GameStatus = game.GetGameStatus(utcNow),
+        VoidedAt = game.VoidedAt,
+        VoidReason = game.VoidReason,
         State = game.State,
         Selections = [.. game.Selections.Select(s => new GetGameResponse.Selection
         {
@@ -107,12 +110,27 @@ public static class GameMappings
             Position = p.Position,
             NumberMatchCount = p.NumberMatchCount,
         })],
-        Results = [.. game.Results.Select(r => new GetGameResponse.Result
+        // In draw order, for provably fair draws.
+        Results = [.. game.Results.OrderBy(r => r.DrawPosition).Select(r => new GetGameResponse.Result
         {
             Id = r.Id,
             SelectionId = r.SelectionId,
             SelectionNumber = GetSelectionNumber(r),
+            DrawPosition = r.DrawPosition,
         })],
+        ProvablyFair = game.Draw?.ToProvablyFairDraw(),
+    };
+
+    public static GetGameResponse.ProvablyFairDraw ToProvablyFairDraw(this GameDraw draw) => new()
+    {
+        // The published version number (see docs/provably-fair.md), not the enum member's name.
+        AlgorithmVersion = (int)draw.AlgorithmVersion,
+        BeaconPublishTime = DrawAlgorithms.Get(draw.AlgorithmVersion).Beacon.GetRoundTime(draw.BeaconRound).UtcDateTime,
+        BeaconRound = draw.BeaconRound,
+        Commitment = draw.Commitment,
+        BeaconRandomness = draw.BeaconRandomness,
+        BeaconSignature = draw.BeaconSignature,
+        RevealedSeed = draw.RevealedSeed
     };
     #endregion
 

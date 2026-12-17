@@ -33,7 +33,7 @@ export default function ManageGameButton({
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Item
-          disabled={gameStatus === "resulted"}
+          disabled={gameStatus === "resulted" || gameStatus === "voided"}
           leftSection={<IconEdit size={18} />}
           onClick={() => navigate(`/games/${gameId}/edit`)}
         >

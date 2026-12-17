@@ -143,7 +143,11 @@ function YourEntries({
 
   const subheader = (() => {
     if (entries?.length) return "View your current entries in this game";
-    if (gameStatus === "closed" || gameStatus === "resulted")
+    if (
+      gameStatus === "closed" ||
+      gameStatus === "resulted" ||
+      gameStatus === "voided"
+    )
       return "You did not enter this game";
     if (gameStatus === "future")
       return "Come back later when the game opens to submit your entry!";

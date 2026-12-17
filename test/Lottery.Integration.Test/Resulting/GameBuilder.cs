@@ -2,6 +2,10 @@ using Lottery.DB.Context;
 using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Entities.Ref;
 using Lottery.Integration.Test.Data;
+using Lottery.Resulting.ProvablyFair;
+using Lottery.Resulting.ProvablyFair.Encryption;
+using Lottery.Resulting.ProvablyFair.Seeding;
+using Lottery.Test.Common;
 
 using GameEntity = Lottery.DB.Entities.Dbo.Game;
 
@@ -22,6 +26,12 @@ namespace Lottery.Integration.Test.Resulting;
 /// </remarks>
 public class GameBuilder(TimeProvider timeProvider)
 {
+    /// <summary>
+    /// The seed used by <see cref="WithDraw"/> unless another is given: the specification's vector 1 seed.
+    /// </summary>
+    public static byte[] DefaultSeed => Convert.FromHexString(
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f");
+
     private readonly Guid _id = Guid.NewGuid();
     private string _name = "Test Game";
     private Guid _createdById = TestUsers.GameAdminUser.Id;
@@ -33,7 +43,9 @@ public class GameBuilder(TimeProvider timeProvider)
     private List<(int Position, int NumberMatchCount)> _prizes = [(1, 5), (2, 4), (3, 3), (4, 2), (5, 1)];
     private readonly List<(Guid UserId, int[] Numbers)> _entries = [];
     private (int[] Numbers, ResultMode Mode)? _results;
+    private HashSet<int> _disabledResults = [];
     private DateTime? _resultedAt;
+    private (byte[] Seed, bool WithSecret)? _draw;
 
     private DateTime _startTime;
     private DateTime _closeTime;
@@ -101,9 +113,31 @@ public class GameBuilder(TimeProvider timeProvider)
     /// <see cref="GameEntity.ResultedAt"/>; combine with <see cref="Resulted"/> for that.
     /// On its own, this represents a game where resulting failed after the results were saved.
     /// </summary>
+    /// <summary>
+    /// Creates the results for the given numbers (added with <see cref="WithResults"/>) in the disabled state.
+    /// </summary>
+    public GameBuilder WithDisabledResults(params int[] selectionNumbers)
+    {
+        _disabledResults = [.. selectionNumbers];
+        return this;
+    }
+
     public GameBuilder WithResults(int[] selectionNumbers, ResultMode mode = ResultMode.Automated)
     {
         _results = (selectionNumbers, mode);
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a provably fair draw, created the same way the API creates it: committed to <paramref name="seed"/>
+    /// (default <see cref="DefaultSeed"/>), for the round at the draw time, with the seed encrypted using the
+    /// test public key (see <see cref="TestSeedKeys"/>). Without this, the game is a legacy game, with no draw.
+    /// </summary>
+    /// <param name="seed">The seed to commit to.</param>
+    /// <param name="withSecret">False to leave out the encrypted seed, as after it has been revealed.</param>
+    public GameBuilder WithDraw(byte[]? seed = null, bool withSecret = true)
+    {
+        _draw = (seed ?? DefaultSeed, withSecret);
         return this;
     }
 
@@ -180,12 +214,29 @@ public class GameBuilder(TimeProvider timeProvider)
                 GameId = _id,
                 SelectionId = Selection(number).Id,
                 ResultMode = results.Mode,
+                State = _disabledResults.Contains(number) ? ItemState.Disabled : ItemState.Enabled,
                 CreatedById = TestUsers.ServiceUser.Id,
             })];
+        }
+
+        if (_draw is { } draw)
+        {
+            using var encryptor = new SeedEncryptor(TestSeedKeys.CreatePublicKey());
+            game.Draw = new GameDrawFactory(new FixedSeedGenerator(draw.Seed), encryptor).Create(_id, _drawTime);
+            game.Draw.CreatedById = _createdById;
+            if (!draw.WithSecret) game.Draw.Secret = null;
         }
 
         db.Games.Add(game);
         await db.SaveChangesAsync(cancellationToken);
         return game;
+    }
+
+    /// <summary>
+    /// Returns a copy of the given seed, as the factory wipes the seed it's given.
+    /// </summary>
+    private sealed class FixedSeedGenerator(byte[] seed) : ISeedGenerator
+    {
+        public byte[] GenerateSeed() => [.. seed];
     }
 }

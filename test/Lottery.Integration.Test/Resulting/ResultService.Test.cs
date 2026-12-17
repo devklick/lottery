@@ -2,6 +2,7 @@ using Lottery.Common.Models;
 using Lottery.DB.Entities.Dbo;
 using Lottery.DB.Entities.Ref;
 using Lottery.Integration.Test.Data;
+using Lottery.Resulting;
 
 namespace Lottery.Integration.Test.Resulting;
 
@@ -9,34 +10,81 @@ namespace Lottery.Integration.Test.Resulting;
 public class ResultServiceTest(ITestContextAccessor testContextAccessor, IntegrationTestFixture fixture) : ResultingTestBase(testContextAccessor, fixture)
 {
     [Fact]
-    public async Task GetGamesToResult_ExcludesDisabled()
+    public async Task GetGameToResult_LoadsDrawAndEncryptedSeed()
+    {
+        var built = await BuildGameAsync(game => game.Closed().WithDraw());
+
+        var game = await Context.WithResultService(service => service.GetGameToResult(built.Id));
+
+        var draw = Assert.IsType<GameDraw>(game?.Draw);
+        Assert.Equal(built.Draw!.Commitment, draw.Commitment);
+        Assert.Equal(built.Draw.BeaconRound, draw.BeaconRound);
+        var secret = Assert.IsType<GameDrawSecret>(draw.Secret);
+        Assert.Equal(built.Draw.Secret!.EncryptedSeed, secret.EncryptedSeed);
+        Assert.Equal(built.Draw.Secret.KeyId, secret.KeyId);
+    }
+
+    [Fact]
+    public async Task GetGameToResult_LegacyGame_HasNoDraw()
+    {
+        var built = await BuildGameAsync(game => game.Closed());
+
+        var game = await Context.WithResultService(service => service.GetGameToResult(built.Id));
+
+        Assert.NotNull(game);
+        Assert.Null(game.Draw);
+    }
+
+    [Fact]
+    public async Task GetGameToResult_SecretDeleted_LoadsDrawWithoutSecret()
+    {
+        var built = await BuildGameAsync(game => game.Closed().WithDraw(withSecret: false));
+
+        var game = await Context.WithResultService(service => service.GetGameToResult(built.Id));
+
+        Assert.NotNull(game?.Draw);
+        Assert.Null(game.Draw.Secret);
+    }
+
+    [Fact]
+    public async Task GetGameIdsToResult_IncludesGamesWithAndWithoutDraws()
+    {
+        var withDraw = await BuildGameAsync(game => game.Closed().WithDraw());
+        var legacy = await BuildGameAsync(game => game.Closed());
+
+        var gameIds = await Context.WithResultService(service => service.GetGameIdsToResult());
+
+        Assert.Equal(new[] { withDraw.Id, legacy.Id }.Order(), gameIds.Order());
+    }
+
+    [Fact]
+    public async Task GetGameIdsToResult_ExcludesDisabled()
     {
         var disabled = await BuildGameAsync(game => game.Closed().WithState(ItemState.Disabled));
         var enabled = await BuildGameAsync(game => game.Closed());
 
-        var games = await Context.WithResultService(service => service.GetGamesToResult());
+        var gameIds = await Context.WithResultService(service => service.GetGameIdsToResult());
 
-        var game = Assert.Single(games);
-        Assert.Equal(enabled.Id, game.Id);
-        Assert.DoesNotContain(games, g => g.Id == disabled.Id);
+        Assert.Equal(enabled.Id, Assert.Single(gameIds));
+        Assert.DoesNotContain(disabled.Id, gameIds);
     }
 
     [Fact]
-    public async Task GetGamesToResult_ExcludesFutureDrawTimes()
+    public async Task GetGameIdsToResult_ExcludesFutureDrawTimes()
     {
         var future = await BuildGameAsync(game => game.Future());
         var open = await BuildGameAsync(game => game.Open());
         var closed = await BuildGameAsync(game => game.Closed());
 
-        var games = await Context.WithResultService(service => service.GetGamesToResult());
+        var gameIds = await Context.WithResultService(service => service.GetGameIdsToResult());
 
-        var game = Assert.Single(games);
-        Assert.Equal(closed.Id, game.Id);
-        Assert.DoesNotContain(games, g => g.Id == future.Id || g.Id == open.Id);
+        Assert.Equal(closed.Id, Assert.Single(gameIds));
+        Assert.DoesNotContain(future.Id, gameIds);
+        Assert.DoesNotContain(open.Id, gameIds);
     }
 
     [Fact]
-    public async Task GetGamesToResult_ExcludesResulted()
+    public async Task GetGameIdsToResult_ExcludesResulted()
     {
         var resulted = await BuildGameAsync(game => game
             .Closed()
@@ -51,12 +99,12 @@ public class ResultServiceTest(ITestContextAccessor testContextAccessor, Integra
 
         var notResulted = await BuildGameAsync(game => game.Closed());
 
-        var games = await Context.WithResultService(service => service.GetGamesToResult());
+        var gameIds = await Context.WithResultService(service => service.GetGameIdsToResult());
 
         Assert.Equal(
             new[] { partiallyResulted.Id, notResulted.Id }.Order(),
-            games.Select(g => g.Id).Order());
-        Assert.DoesNotContain(games, g => g.Id == resulted.Id);
+            gameIds.Order());
+        Assert.DoesNotContain(resulted.Id, gameIds);
     }
 
     [Fact]
@@ -236,16 +284,58 @@ public class ResultServiceTest(ITestContextAccessor testContextAccessor, Integra
     }
 
     [Fact]
+    public async Task ResultGame_SavedResultDisabled_FailsWithoutAssigningPrizes()
+    {
+        // The saved results are loaded without the disabled one, leaving 4 of the 5 numbers.
+        var game = await BuildGameAsync(g => g
+            .Closed()
+            .WithEntry(TestUsers.AppUser1.Id, 1, 2, 3, 4, 5)
+            .WithResults([1, 2, 3, 4, 5])
+            .WithDisabledResults(5));
+
+        var result = await ResultSingleGameAsync([]);
+
+        await AssertIncompleteSavedResultsAsync(game.Id, result, usable: 4);
+    }
+
+    [Fact]
+    public async Task ResultGame_SavedResultSelectionDisabled_FailsWithoutAssigningPrizes()
+    {
+        // All 5 results are loaded, but only enabled selections are, so one result has no selection.
+        var game = await BuildGameAsync(g => g
+            .Closed()
+            .WithSelections(50, 5)
+            .WithEntry(TestUsers.AppUser1.Id, 1, 2, 3, 4, 6)
+            .WithResults([1, 2, 3, 4, 5]));
+
+        var result = await ResultSingleGameAsync([]);
+
+        await AssertIncompleteSavedResultsAsync(game.Id, result, usable: 4);
+    }
+
+    private async Task AssertIncompleteSavedResultsAsync(Guid gameId, Result<DB.Entities.Dbo.Game> result, int usable)
+    {
+        Assert.Equal(ResultStatus.ServerError, result.Status);
+        Assert.NotNull(result.Messages);
+        var message = Assert.Single(result.Messages);
+        Assert.Equal($"Game {gameId} has {usable} usable saved results but expected 5", message.Value);
+
+        var loaded = await LoadGameAsync(gameId);
+        Assert.Null(loaded.ResultedAt);
+        Assert.All(loaded.Entries, e => Assert.Null(e.Prize));
+    }
+
+    [Fact]
     public async Task Worker_ResultsEachGameOnlyOnce()
     {
         var game = await BuildGameAsync(g => g.Closed().WithEntry(TestUsers.AppUser1.Id, 1, 2, 3, 4, 5));
 
-        var first = await Context.RunWorkerIterationAsync();
-        var second = await Context.RunWorkerIterationAsync();
+        var first = await Context.RunWorkerIterationAsync(CancellationToken);
+        var second = await Context.RunWorkerIterationAsync(CancellationToken);
 
         var (gameId, result) = Assert.Single(first);
         Assert.Equal(game.Id, gameId);
-        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.IsType<AutomatedResult.Resulted>(result);
         Assert.Empty(second);
 
         var loaded = await LoadGameAsync(game.Id);
@@ -259,7 +349,8 @@ public class ResultServiceTest(ITestContextAccessor testContextAccessor, Integra
     private Task<Result<DB.Entities.Dbo.Game>> ResultSingleGameAsync(IEnumerable<int> winningNumbers)
         => Context.WithResultService(async service =>
         {
-            var game = Assert.Single(await service.GetGamesToResult());
+            var gameId = Assert.Single(await service.GetGameIdsToResult());
+            var game = Assert.IsType<DB.Entities.Dbo.Game>(await service.GetGameToResult(gameId));
             return await service.ResultGame(game, winningNumbers);
         });
 }
