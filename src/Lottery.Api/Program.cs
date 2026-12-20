@@ -12,7 +12,6 @@ using Lottery.Api.Repositories.Entry;
 using Lottery.Resulting;
 using Lottery.Api.Utilities;
 using Lottery.Api.Repositories.User;
-using DotNetEnv.Configuration;
 using Resend;
 using Lottery.Common.Helpers;
 using Lottery.Api.Services.Email;
@@ -27,14 +26,6 @@ public class Program
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
-
-        builder.Configuration.AddDotNetEnv("../../.env");
-
-        builder.WebHost.ConfigureKestrel(options =>
-        {
-            var port = int.Parse(Environment.GetEnvironmentVariable("LOTTERY_API_PORT") ?? "5000");
-            options.ListenAnyIP(port);
-        });
 
         // Add services to the container.
 

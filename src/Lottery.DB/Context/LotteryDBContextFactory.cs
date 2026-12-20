@@ -1,7 +1,5 @@
 namespace Lottery.DB.Context;
 
-using DotNetEnv.Configuration;
-
 using Lottery.Common.Extensions;
 using Lottery.DB.Extensions;
 
@@ -19,7 +17,6 @@ public class LotteryDBContextFactory
             .SetBasePath(Directory.GetCurrentDirectory())
             .AddJsonFile("appsettings.json")
             .AddJsonFile("appsettings.Development.json", optional: true)
-            .AddDotNetEnv("../../.env")
             .Build();
 
         var connectionString = ConfigExtensions.GetConnectionString(config, "MIGRATION_DB_USER", "MIGRATION_DB_PASSWORD");

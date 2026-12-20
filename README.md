@@ -10,53 +10,78 @@
 
 ## Running Locally
 
-### Docker Compose
+The application runs locally using [Aspire](https://aspire.dev). The [AppHost project](/src/Lottery.AppHost/Program.cs) 
+defines the services, how they're configured, and the order they start in.
 
-The easiest way to run the application is with docker compose. But before doing so, 
-you'll need a `.env` file in the root of the project. See [example](/.env.example).
+### Prerequisites
 
-Once your env vars are defined, you can now run:
+- The .NET 11 SDK
+- Node.js (see [.nvmrc](/.nvmrc) for the version)
+- Docker or Podman, which Postgres and the integration tests run in. To use Podman when Docker is also installed, set the `ASPIRE_CONTAINER_RUNTIME=podman` env var.
+
+### First-time setup
+
+Install the repo's .NET tools, which include the Aspire CLI:
+
 ```
-docker compose up
+dotnet tool restore
 ```
 
-The UI can be accessed from [http://localhost:3000](http://localhost:3000) and 
-the API can be accessed from [http://localhost:5000](http://localhost:5000) (change the ports here if you used different ports in your .env file). 
-You can log into the UI as either the Game Admin or System Admin:
+Create a key pair for encrypting each game's secret seed (used for generating provably fair results), if you don't already have one. 
+Keep the private key outside the repository, and back it up.
 
-#### Game Admin
-- Username: `GameAdmin`
-- Password: Defined in your `LOTTERY_GAME_ADMIN_PASSWORD` env var
+```
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out /path/to/private-seed.pem
+openssl pkey -in /path/to/private-seed.pem -pubout -out /path/to/public-seed.pem
+```
 
-#### System Admin
-- Username: `SystemAdmin`
-- Password: Defined in your `LOTTERY_SYSTEM_ADMIN_PASSWORD` env var
+Then store each of the following in the AppHost's user secrets:
 
+```
+dotnet user-secrets set "Parameters:postgres-password" "VALUE_HERE" --project src/Lottery.AppHost
+```
+
+| Secret | Description |
+| --- | --- |
+| `Parameters:postgres-password` | The master password for the DB |
+| `Parameters:migrator-db-password` | Password for the DB user that runs the migrations |
+| `Parameters:api-db-password` | Password for the API's DB user |
+| `Parameters:results-db-password` | Password for the result service's DB user |
+| `Parameters:system-admin-password` | Password for the `SystemAdmin` site user |
+| `Parameters:game-admin-password` | Password for the `GameAdmin` site user |
+| `Parameters:email-api-key` | API key for https://resend.com/ |
+| `Parameters:seed-public-key-path` | Absolute path to the public key. Only given to the API. |
+| `Parameters:seed-private-key-path` | Absolute path to the private key. Only given to the result service. |
+
+> [!NOTE]
+> The passwords are saved in the database when it's first created. If you change them later, you'll need to [reset the database](#resetting-the-database).
+
+### Running
+
+```
+dotnet aspire run
+```
+
+This starts the database, deploys the migrations and seed data, then starts the API, result service and UI. 
+It prints a link to the Aspire dashboard, where you can view the logs and restart individual services. Press `Ctrl+C` to stop everything.
+
+The UI can be accessed from [http://localhost:3000](http://localhost:3000) and the API from 
+[http://localhost:5000/swagger](http://localhost:5000/swagger). To use different ports, set `Ports:UI`, `Ports:Api` or `Ports:DB` in the AppHost's user secrets.
+
+You can log into the UI as either `GameAdmin` or `SystemAdmin`, using the passwords you set above.
+
+UI changes are applied automatically. After changing C# code, rebuild the service from the dashboard or restart Aspire.
 
 ### Debugging
 
-Running the code in docker is great, but it's often useful to be able to attach 
-a debugger and step through the code. 
+In VSCode, install the [Aspire extension](https://aspire.dev/get-started/aspire-vscode-extension/) and run the `Aspire (Debug)` 
+[launch config](.vscode/launch.json). Alternatively, run `dotnet aspire run` as normal and use the `.NET Core Attach` config 
+to attach to the service you want to debug.
 
-To do so, start by spinning up the service(s) in docker that you _dont_ need to debug, 
-e.g. you probably at least want the DB running in docker (and the migration).
+### Resetting the database
+
+The data is kept in a volume between runs. To delete it and start again, stop Aspire and then run:
 
 ```
-docker compose up db migrate
+docker volume rm lottery-aspire-db
 ```
-
-Then you can fire up the API either in a new terminal:
-```
-dotnet run --project src/Lottery.Api
-```
-
-Or run the [`API (Debug)` VSCode launch config](.vscode/launch.json)
-
-And you can run the UI via the terminal:
-```
-cd src/Lottery.IO && npm run dev
-```
-
-At this point, you'll have the UI hosted using vite and accessible on http://localhost:3000 
-(or whatever `LOTTERY_UI_PORT` you used in your .env file), and the API hosted on http://localhost:5000 
-(or whatever port you used in your .env file).

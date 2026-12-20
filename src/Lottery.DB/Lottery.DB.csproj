@@ -7,7 +7,6 @@
     <UserSecretsId>3ea781c5-33b7-44ea-959a-bdd5ac8fe31c</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DotNetEnv" Version="3.2.0" />
     <PackageReference Include="Microsoft.AspNetCore.Identity" Version="2.3.15" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.1" />

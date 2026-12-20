@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "src/Lottery.AppHost/Lottery.AppHost.csproj"
+  }
+}

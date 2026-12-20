@@ -3,7 +3,6 @@ using Lottery.DB.Extensions;
 using Lottery.Resulting;
 using Lottery.Resulting.DependencyInjection;
 
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -18,7 +17,6 @@ class Program
         var builder = Host.CreateApplicationBuilder(args);
 
         builder.Services.AddLogging();
-        builder.Configuration.AddUserSecrets<Program>();
         builder.ConfigureEntityFramework<LotteryDBContext>("LOTTERY_RESULTS_DB_USER", "LOTTERY_RESULTS_DB_PASSWORD");
 
         builder.Services.AddScoped<ResultRepository>();

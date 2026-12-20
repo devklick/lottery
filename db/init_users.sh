@@ -2,7 +2,7 @@
 set -e
 
 # We need to seed the migration user here, and give it the relevant permissions.
-# When the migration service runs (on docker compose up)
+# as db-bootstrap connects as this user when it runs (see Lottery.AppHost)
 
 psql -v ON_ERROR_STOP=1 \
      --username "$POSTGRES_USER" \

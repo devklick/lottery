@@ -1,25 +1,20 @@
-import path from "node:path";
-
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vite";
 
 // TODO: Need to fix this proxy to avoid cords issues
 // For now I'm having to use a cors unblock browser plugin
 
-// TODO: Make the API path an env var. At the moment it's hardcoded to the URL/port
-// for running in docker, but we may want to run the UI + API outside of docker
-// for HMR, attaching debugger etc
-
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, path.join(process.cwd(), "..", ".."), "LOTTERY_");
+export default defineConfig(() => {
   return {
     plugins: [react()],
     server: {
-      port: Number(env.LOTTERY_UI_PORT) || 3000,
+      // Aspire overrides this by passing --port
+      port: 3000,
       proxy: {
         "/lotteryapi": {
-          target: `http://localhost:${env.LOTTERY_API_PORT}`,
+          // Set by Aspire, via the UI's reference to the API in Lottery.AppHost
+          target: process.env.API_HTTP ?? "http://localhost:5000",
           changeOrigin: false,
           secure: false,
           rewrite: (path) => path.replace(/^\/lotteryapi/, ""),

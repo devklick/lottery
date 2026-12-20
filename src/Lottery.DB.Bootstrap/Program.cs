@@ -1,6 +1,4 @@
-﻿using DotNetEnv.Configuration;
-
-using Lottery.DB.Bootstrap.Seeding;
+﻿using Lottery.DB.Bootstrap.Seeding;
 using Lottery.DB.Context;
 using Lottery.DB.Entities.Idt;
 using Lottery.DB.Extensions;
@@ -13,7 +11,6 @@ using Microsoft.Extensions.Hosting;
 var hasher = new PasswordHasher<AppUser>();
 
 var builder = Host.CreateApplicationBuilder(args);
-builder.Configuration.AddDotNetEnv("../../.env");
 builder.ConfigureEntityFramework<LotteryDBContext>("LOTTERY_MIGRATOR_DB_USER", "LOTTERY_MIGRATOR_DB_PASSWORD");
 var host = builder.Build();
 

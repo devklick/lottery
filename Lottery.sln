@@ -25,6 +25,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lottery.DB.Bootstrap", "src
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lottery.Resulting.Test", "test\Lottery.Resulting.Test\Lottery.Resulting.Test.csproj", "{CDD2B6B2-B81F-481F-8C84-4C1F458D5B41}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lottery.AppHost", "src\Lottery.AppHost\Lottery.AppHost.csproj", "{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -143,6 +145,18 @@ Global
 		{CDD2B6B2-B81F-481F-8C84-4C1F458D5B41}.Release|x64.Build.0 = Release|Any CPU
 		{CDD2B6B2-B81F-481F-8C84-4C1F458D5B41}.Release|x86.ActiveCfg = Release|Any CPU
 		{CDD2B6B2-B81F-481F-8C84-4C1F458D5B41}.Release|x86.Build.0 = Release|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Debug|x64.Build.0 = Debug|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Debug|x86.Build.0 = Debug|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Release|x64.ActiveCfg = Release|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Release|x64.Build.0 = Release|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Release|x86.ActiveCfg = Release|Any CPU
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -157,5 +171,6 @@ Global
 		{AFFE344D-4029-4562-821C-EA67FE16996F} = {0C88DD14-F956-CE84-757C-A364CCF449FC}
 		{A690A534-DDCC-41A1-BD19-B4B7A1883582} = {16FD39EE-CDF8-4867-80A0-5BC08BDB3F60}
 		{CDD2B6B2-B81F-481F-8C84-4C1F458D5B41} = {0C88DD14-F956-CE84-757C-A364CCF449FC}
+		{A76FBB3C-AA4C-4E7D-AEA9-8BA251EA7CE2} = {16FD39EE-CDF8-4867-80A0-5BC08BDB3F60}
 	EndGlobalSection
 EndGlobal
